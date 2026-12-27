@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Icon } from '../components/Icon.tsx'
 import { askNewDeck, NEW } from '../components/dialogs.tsx'
-import { Ar, Link, Screen, Segments } from '../components/ui.tsx'
+import { Ar, Link, Ru, Screen, Segments } from '../components/ui.tsx'
 import { allDecks, allFolders, allWords, importWords, type ImportResult } from '../db/store.ts'
 import { cellText, detectColumns, FIELDS, type Cell, type Columns, type Field, type Mapping } from '../rules/columns.ts'
 import { planImport, readRows, type DuplicateChoice, type ImportRow } from '../rules/importPlan.ts'
@@ -256,9 +256,9 @@ function Preview({ source, mapping, onBack, onDone }: { source: Source; mapping:
             {plan.duplicates.map((d) => (
               <li key={d.row.line} className="dup">
                 <div className="pair">
-                  <span>{d.row.ru}</span>
+                  <span><Ru>{d.row.ru}</Ru></span>
                   <Ar className="ar-word">{d.row.ar}</Ar>
-                  <span className="muted small">Уже есть: {d.with.ru} ({d.with.where})</span>
+                  <span className="muted small">Уже есть: <Ru>{d.with.ru}</Ru> ({d.with.where})</span>
                   <Ar className="ar-word">{d.with.ar}</Ar>
                 </div>
                 <Segments label="Что сделать с повтором" value={choiceOf(d.row.line)} options={CHOICES} onChange={(c) => setChoices(new Map(choices).set(d.row.line, c))} />
@@ -287,7 +287,7 @@ function RowList({ rows }: { rows: ImportRow[] }) {
           <ul className="list words">
             {list.map((r) => (
               <li key={r.line} className="word">
-                <span className="ru">{r.ru}</span>
+                <span className="ru"><Ru>{r.ru}</Ru></span>
                 <Ar className="ar-word">{r.ar}</Ar>
               </li>
             ))}
@@ -330,8 +330,8 @@ const Done = ({ result }: { result: ImportResult }) => (
         </p>
       </div>
     )}
-    <p style={{ marginTop: 14 }}>
-      <Link to="nastroyki">Сохранить копию слов</Link>
-    </p>
+    <Link to="nastroyki" className="link">
+      Сохранить копию слов
+    </Link>
   </Screen>
 )

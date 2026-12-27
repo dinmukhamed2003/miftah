@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sizeClass } from '../components/Card.tsx'
 import { Options, Verdict } from '../components/exercises.tsx'
 import { toast } from '../components/dialogs.tsx'
-import { Screen, Segments, WordItem } from '../components/ui.tsx'
+import { Ru, Screen, Segments, WordItem } from '../components/ui.tsx'
 import { answerSprint, saveRecord, startedWords } from '../db/practice.ts'
 import { loadStudy, type Study } from '../db/runs.ts'
 import type { Word } from '../db/schema.ts'
@@ -202,7 +202,7 @@ function SprintPlay({ words, all, dir, onEnd }: { words: Word[]; all: Word[]; di
                   {word.ar}
                 </p>
               ) : (
-                <p className="meaning large">{word.ru}</p>
+                <p className="meaning large"><Ru>{word.ru}</Ru></p>
               )}
               {picked !== null && <Verdict ok={picked === word.id} />}
             </div>

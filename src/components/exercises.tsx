@@ -8,7 +8,7 @@ import type { Direction } from '../rules/run.ts'
 import { sizeClass, WordFull } from './Card.tsx'
 import { Grow } from './Grow.tsx'
 import { Icon } from './Icon.tsx'
-import { Ar, Example } from './ui.tsx'
+import { Ar, Example, Ru } from './ui.tsx'
 
 /** Сначала onAnswer: ответ сразу сохраняется. Потом onNext: человек посмотрел и идёт дальше. */
 interface Asked {
@@ -64,7 +64,7 @@ export function Options({ options, right, picked, arabic, onPick, onNext }: {
         const state = picked === null ? '' : o.id === right ? 'yes' : o.id === picked ? 'no' : 'off'
         return (
           <button key={o.id} className={`option ${state}`} disabled={picked !== null} onClick={() => onPick(o.id)}>
-            {arabic ? <Ar className="ar-word">{o.ar}</Ar> : <span>{o.ru}</span>}
+            {arabic ? <Ar className="ar-word">{o.ar}</Ar> : <span><Ru>{o.ru}</Ru></span>}
             {state === 'yes' && <Icon name="check" />}
             {state === 'no' && <Icon name="cross" />}
           </button>
@@ -102,7 +102,7 @@ export function Choice({ word, growth, options, dir, onAnswer, onNext }: Asked &
                 {word.ar}
               </p>
             ) : (
-              <p className="meaning large">{word.ru}</p>
+              <p className="meaning large"><Ru>{word.ru}</Ru></p>
             )}
             {picked !== null && <Verdict ok={ok} />}
             {picked !== null && growth && <Grow growth={growth} />}
@@ -129,13 +129,13 @@ export function Gap({ word, growth, options, onAnswer, onNext }: Asked & { optio
         <div className={`face plain ${picked === null ? '' : ok ? 'flash' : 'shake'}`}>
           <div className="mid">
             <Example word={word} mode={picked === null ? 'gap' : 'mark'} />
-            <p className={word.exampleRu ? '' : 'meaning'}>{word.exampleRu || word.ru}</p>
+            <p className={word.exampleRu ? '' : 'meaning'}><Ru>{word.exampleRu || word.ru}</Ru></p>
             {picked !== null && (
               <>
                 <Verdict ok={ok} />
                 {growth && <Grow growth={growth} />}
                 <p>
-                  <Ar className="ar-word">{word.ar}</Ar> <span className="muted">{word.ru}</span>
+                  <Ar className="ar-word">{word.ar}</Ar> <span className="muted"><Ru>{word.ru}</Ru></span>
                 </p>
               </>
             )}
@@ -189,7 +189,7 @@ export function Write({ word, growth, all, onAnswer, onNext }: Asked & { all: Wo
         <div className={`face plain ${result === null ? '' : result === 'wrong' ? 'shake' : 'flash'}`}>
           <div className="mid">
             {picture && <img className="photo" src={picture} alt="" />}
-            <p className="meaning large">{word.ru}</p>
+            <p className="meaning large"><Ru>{word.ru}</Ru></p>
             {word.type && !result && <p className="muted">{TYPE_NAMES[word.type]}</p>}
             {other && (
               <p className="note" role="status">
@@ -274,7 +274,7 @@ export function Pairs({ words, onPair }: { words: Word[]; onPair: (id: string, o
         key={w.id} className={`option ${done ? 'yes done' : wrong ? 'no shake' : ''}`} disabled={done}
         aria-pressed={chosen?.side === side && chosen.id === w.id} onClick={() => tap(side, w.id)}
       >
-        {side === 'ru' ? <span>{w.ru}</span> : <Ar className="ar-word">{w.ar}</Ar>}
+        {side === 'ru' ? <span><Ru>{w.ru}</Ru></span> : <Ar className="ar-word">{w.ar}</Ar>}
         {done && side === 'ru' && <Icon name="check" />}
         {wrong && side === 'ru' && <Icon name="cross" />}
       </button>

@@ -11,6 +11,9 @@ const RE_ARABIC = /[\u0600-\u06FF]/
 
 export const hasArabic = (s: string) => RE_ARABIC.test(s)
 
+/** «заботиться (к чему بـ)» → русский, арабский, русский… На нечётных местах арабские куски. */
+export const splitArabic = (s: string): string[] => s.split(/([\u0600-\u06FF]+(?:\s+[\u0600-\u06FF]+)*)/)
+
 /** Убирает лишние пробелы и невидимые знаки. Харакаты не трогает. */
 export const cleanText = (s: string) => s.replace(RE_INVISIBLE, '').replace(/\s+/g, ' ').trim()
 

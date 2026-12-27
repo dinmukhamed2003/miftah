@@ -158,6 +158,13 @@ describe('Письмо', () => {
     expect(checkWriting('زجاجة', two, [two])).toBe('exact')
     const both = w('7', 'وَصَلَ (и) وُصُولُ', 'прибыть')
     for (const x of ['وصل', 'وصل وصول']) expect(checkWriting(x, both, [both])).toBe('exact')
+    // Написал всё, что стоит на карточке, или слово вместе с множественным числом: тоже верно
+    const many = w('10', 'نَقْصٌ/ نَقَائِصُ ; عَيْبٌ / عُيُوبٌ', 'недостаток')
+    for (const x of ['نقص', 'عيب', 'نقص نقائص', 'نقص / نقائص', 'عيب عيوب', 'نقص/ نقائص ; عيب / عيوب', 'نقص عيب']) {
+      expect(checkWriting(x, many, [many]), x).toBe('exact')
+    }
+    for (const x of ['نقائص', 'عيوب']) expect(checkWriting(x, many, [many]), x).toBe('wrong')
+    expect(checkWriting('تخصص ب في', w('11', 'تَخَصَّصَ ب; في', 'специализироваться'), [])).toBe('exact')
     expect(checkWriting('في', w('8', 'تَخَصَّصَ ب; في', 'специализироваться'), [])).toBe('wrong')
     expect(checkWriting('في', w('9', 'فِي', 'в'), [])).toBe('exact')
     const verb = w('6', 'اِشْتَكَى مِن', 'жаловался', 'fil')

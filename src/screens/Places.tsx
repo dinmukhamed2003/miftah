@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Ar, PlacePicker, Screen } from '../components/ui.tsx'
+import { Ar, PlacePicker, Ru, Screen } from '../components/ui.tsx'
 import type { Word } from '../db/schema.ts'
 import { allWords, setPlace } from '../db/store.ts'
 import { returnTo } from '../router.ts'
@@ -42,12 +42,12 @@ export function PlacesScreen() {
       <p style={{ margin: '10px 0 2px' }}>
         <Ar className="big">{word.ar}</Ar>
       </p>
-      <p style={{ marginBottom: 22, fontSize: '1.125rem' }}>{word.ru}</p>
+      <p style={{ marginBottom: 22, fontSize: '1.125rem' }}><Ru>{word.ru}</Ru></p>
       <p className="label" style={{ marginBottom: 10 }}>
         Нажмите на это слово в примере
       </p>
       <PlacePicker example={word.example} place={null} onPick={(i) => void pick(i)} />
-      {word.exampleRu && <p className="muted" style={{ marginTop: 16 }}>{word.exampleRu}</p>}
+      {word.exampleRu && <p className="muted" style={{ marginTop: 16 }}><Ru>{word.exampleRu}</Ru></p>}
     </Screen>
   )
 }

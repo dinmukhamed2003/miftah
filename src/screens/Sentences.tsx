@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { ask, toast } from '../components/dialogs.tsx'
 import { Icon } from '../components/Icon.tsx'
-import { Ar, Link, Screen } from '../components/ui.tsx'
+import { Ar, Link, Ru, Screen } from '../components/ui.tsx'
 import { copyText } from '../copy.ts'
 import { addSentence, allSentences, deleteSentence, offerWord, updateSentence } from '../db/practice.ts'
 import { loadStudy } from '../db/runs.ts'
@@ -94,7 +94,7 @@ function OwnForm({ first, sentence }: { first: Word | null; sentence: Sentence |
       <div className="fields writing">
         {word && (
           <p className="offer">
-            <Ar className="ar-word">{word.ar}</Ar> <span>{word.ru}</span>
+            <Ar className="ar-word">{word.ar}</Ar> <span><Ru>{word.ru}</Ru></span>
           </p>
         )}
         <label className="field">
@@ -151,7 +151,7 @@ export function SentencesScreen() {
               </span>
               {word && (
                 <span className="muted small">
-                  <Ar>{word.ar}</Ar> {word.ru}
+                  <Ar>{word.ar}</Ar> <Ru>{word.ru}</Ru>
                 </span>
               )}
             </button>

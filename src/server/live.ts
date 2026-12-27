@@ -95,7 +95,8 @@ export function syncNow(): Promise<void> {
 }
 
 const inLesson = () => kindOf(snapshot().split(/[/?]/)[0] ?? '') !== undefined
-const unsent = () => db.outbox.filter((o) => !o.refused).count()
+/** Одним чтением. Перебор по записи после загрузки большого списка длится секунды, и всё это время база занята. */
+const unsent = async () => (await db.outbox.toArray()).filter((o) => !o.refused).length
 const sendIfAny = async () => {
   if ((await unsent()) > 0) await syncNow()
 }

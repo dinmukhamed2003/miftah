@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { cleanCode, showCode } from '../../supabase/functions/_shared/code.ts'
 import { ask, toast } from '../components/dialogs.tsx'
 import { Icon } from '../components/Icon.tsx'
-import { Ar, Screen } from '../components/ui.tsx'
+import { Ar, Ru, Screen } from '../components/ui.tsx'
 import { copyText } from '../copy.ts'
 import { readAccount } from '../db/base.ts'
 import type { Deck } from '../db/schema.ts'
@@ -165,7 +165,7 @@ export function TakeScreen() {
           <ul className="words" style={{ marginTop: 12 }}>
             {found.words.slice(0, 5).map((w, i) => (
               <li key={i} className="word">
-                <span className="ru">{w.ru}</span>
+                <span className="ru"><Ru>{w.ru}</Ru></span>
                 <Ar className="ar-word">{w.ar}</Ar>
               </li>
             ))}

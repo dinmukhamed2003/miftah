@@ -28,6 +28,29 @@ test('загрузка из Excel: колонки, ошибки, повторы,
   await expect(page.locator('.item .t')).toHaveText(['1/2', '1/10'])
 })
 
+test('после загрузки список «отправить» читается целиком, а не по записи', async ({ page }) => {
+  // Перебор по одной записи на большом списке запирал базу, и экраны оставались пустыми
+  await page.addInitScript(() => {
+    const w = window as unknown as { walks: number }
+    w.walks = 0
+    for (const p of [IDBObjectStore.prototype, IDBIndex.prototype]) {
+      for (const name of ['openCursor', 'openKeyCursor'] as const) {
+        const original = p[name] as (...a: unknown[]) => IDBRequest
+        ;(p as unknown as Record<string, unknown>)[name] = function (this: unknown, ...a: unknown[]) {
+          w.walks++
+          return original.apply(this, a)
+        }
+      }
+    }
+  })
+  await openExcel(page, 'primer.xlsx')
+  await page.getByRole('button', { name: 'Добавить 3 слова' }).click()
+  await expect(page.getByText(/Добавлено/)).toBeVisible()
+  for (const to of ['kolody', 'progress', 'praktika', '']) await page.goto(`#/${to}`)
+  await expect(page.getByText(process.env.BEZ_SVYAZI ? 'Ждёт интернета' : 'Сохранено')).toBeVisible({ timeout: 15_000 })
+  expect(await page.evaluate(() => (window as unknown as { walks: number }).walks)).toBe(0)
+})
+
 test('Excel без заголовков: человек сам показывает колонки', async ({ page }) => {
   await openExcel(page, 'bez-zagolovkov.xlsx')
   await page.getByLabel(/Колонка 1/).selectOption('ar')

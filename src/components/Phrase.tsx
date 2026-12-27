@@ -3,7 +3,7 @@ import type { Word } from '../db/schema.ts'
 import { phraseWords, sameOrder, scrambled } from '../rules/phrase.ts'
 import { Verdict } from './exercises.tsx'
 import { Icon } from './Icon.tsx'
-import { Example } from './ui.tsx'
+import { Example, Ru } from './ui.tsx'
 
 /** «Переведи предложение»: нажатиями собрать арабское предложение из перемешанных слов. */
 export function Phrase({ word, onAnswer, onNext, onDecide }: {
@@ -36,7 +36,7 @@ export function Phrase({ word, onAnswer, onNext, onDecide }: {
       <div className="ask">
         <div ref={face} className={`face plain ${result === 'same' ? 'flash' : ''}`}>
           <div className="mid">
-            <p className="meaning">{word.exampleRu}</p>
+            <p className="meaning"><Ru>{word.exampleRu}</Ru></p>
             {result !== 'same' && (
               <div className="tokens built" dir="rtl" lang="ar" role="group" aria-label="Ваше предложение">
                 {picked.map((i) => (

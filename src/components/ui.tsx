@@ -1,5 +1,6 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
 import type { Word } from '../db/schema.ts'
+import { splitArabic } from '../rules/arabic.ts'
 import { tokenize } from '../rules/place.ts'
 import { back } from '../router.ts'
 import { Icon } from './Icon.tsx'
@@ -43,6 +44,9 @@ export const Ar = ({ children, className = '' }: { children: ReactNode; classNam
     {children}
   </bdi>
 )
+
+/** Перевод. В нём бывают арабские предлоги: «заботиться (к чему بـ)», скобки вокруг них не должны прыгать. */
+export const Ru = ({ children }: { children: string }) => splitArabic(children).map((s, i) => (i % 2 ? <Ar key={i} className="inside">{s}</Ar> : s))
 
 /** Пример, где изучаемое слово выделено или закрыто пропуском. */
 export function Example({ word, mode }: { word: Pick<Word, 'example' | 'place'>; mode: 'mark' | 'plain' | 'gap' }) {
@@ -105,7 +109,7 @@ export function Segments<T extends string | number>(p: { label: string; value: T
 export const WordItem = ({ word, note }: { word: Word; note?: string }) => (
   <Link to={`slovo/${word.id}`} className="word">
     <span className="ru">
-      {word.starred === 1 && <Icon name="star" className="star full" />} {word.ru}
+      {word.starred === 1 && <Icon name="star" className="star full" />} <Ru>{word.ru}</Ru>
       {note && <small>{note}</small>}
     </span>
     <Ar className="ar-word">{word.ar}</Ar>

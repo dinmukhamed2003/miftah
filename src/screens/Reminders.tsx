@@ -100,7 +100,7 @@ export function ReminderSwitch({ first = false }: { first?: boolean }) {
   if (state !== 'on' && state !== 'off') {
     return (
       <p className="note">
-        {WHY[state]} {state === 'install' && !first && <Link to="pomosch">Как поставить значок</Link>}
+        {WHY[state]} {state === 'install' && !first && <Link to="pomosch" className="link">Как поставить значок</Link>}
       </p>
     )
   }

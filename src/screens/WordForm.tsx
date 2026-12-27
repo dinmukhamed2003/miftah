@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Icon } from '../components/Icon.tsx'
 import { ask, askNewDeck, NEW, toast } from '../components/dialogs.tsx'
-import { Ar, PlacePicker, Screen, Segments } from '../components/ui.tsx'
+import { Ar, PlacePicker, Ru, Screen, Segments } from '../components/ui.tsx'
 import type { Deck, Folder, Word } from '../db/schema.ts'
 import { loadSettings } from '../db/settings.ts'
 import { addWord, allDecks, allFolders, allWords, deleteWord, findTwins, getAlive, updateWord, type NewPicture, type WordDraft } from '../db/store.ts'
@@ -125,7 +125,7 @@ function WordForm({ title, word, startDeck }: { title: string; word: Word | null
 
   const remove = async () => {
     if (!word) return
-    const yes = await ask('Точно удалить?', <><Ar className="ar-word">{word.ar}</Ar> — {word.ru}. Вместе со словом удалится его прогресс.</>, [
+    const yes = await ask('Точно удалить?', <><Ar className="ar-word">{word.ar}</Ar> — <Ru>{word.ru}</Ru>. Вместе со словом удалится его прогресс.</>, [
       { label: 'Удалить', value: true, kind: 'danger' },
     ])
     if (!yes) return
@@ -175,7 +175,7 @@ function WordForm({ title, word, startDeck }: { title: string; word: Word | null
             <p>Похожее слово уже есть. Если это другое слово, всё равно можно сохранить.</p>
             {twins.slice(0, 3).map((t) => (
               <p key={t.id}>
-                <Ar className="ar-word">{t.ar}</Ar> — {t.ru}, колода «{decks.find((d) => d.id === t.deckId)?.name}»
+                <Ar className="ar-word">{t.ar}</Ar> — <Ru>{t.ru}</Ru>, колода «{decks.find((d) => d.id === t.deckId)?.name}»
               </p>
             ))}
           </div>

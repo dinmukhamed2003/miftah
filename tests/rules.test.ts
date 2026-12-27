@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyHarakah, bareKey, HARAKAT, sameWithHarakat, softKey, type Harakah } from '../src/rules/arabic.ts'
+import { applyHarakah, bareKey, HARAKAT, sameWithHarakat, softKey, splitArabic, type Harakah } from '../src/rules/arabic.ts'
 import { autoPlace, findPlaces, tokenize } from '../src/rules/place.ts'
 import { describeParts, splitIntoParts, type PartWord } from '../src/rules/parts.ts'
 import { byName, wordsCount } from '../src/rules/names.ts'
@@ -62,6 +62,11 @@ describe('Порядок и числа', () => {
 })
 
 describe('Арабский текст', () => {
+  it('арабские предлоги внутри перевода отделяются от русских слов', () => {
+    expect(splitArabic('(к чему بـ) заботиться')).toEqual(['(к чему ', 'بـ', ') заботиться'])
+    expect(splitArabic('в (فِي) и на (عَلَى الْمَكْتَبِ)')).toEqual(['в (', 'فِي', ') и на (', 'عَلَى الْمَكْتَبِ', ')'])
+    expect(splitArabic('дом, жилище')).toEqual(['дом, жилище'])
+  })
   it('без харакатов', () => {
     expect(bareKey('كِتَابٌ')).toBe('كتاب')
     expect(bareKey('هٰذَا كــتــاب')).toBe('هذا كتاب')

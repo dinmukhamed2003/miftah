@@ -92,7 +92,6 @@ function openFromReminder(e: MessageEvent): void {
   if (typeof to === 'string' && !isBusy(snapshot().split(/[/?]/)[0] ?? '')) go(to)
 }
 
-
 export function App() {
   const [account] = useState(readAccount)
   const [later, setLater] = useState(() => localStorage.getItem(LATER) !== null)

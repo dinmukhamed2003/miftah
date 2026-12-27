@@ -83,7 +83,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: var(--green-deep);
   color: var(--ink);
-  font: 400 1rem/1.45 'Golos', system-ui, sans-serif;
+  font: 400 1rem/1.45 'Golos', 'Naskh', system-ui, sans-serif;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
@@ -114,6 +114,8 @@ a { color: var(--accent); }
   background: var(--green-deep); color: var(--on-deep);
 }
 .head h1 { flex: 1; min-width: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.25; padding: 0 6px; overflow-wrap: anywhere; }
+/* Без стрелки «назад» заголовок стоит вровень с текстом под ним */
+.head h1:first-child { padding-left: 10px; }
 
 .body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 20px var(--side) 28px; }
 .foot { display: flex; gap: 10px; padding: 10px var(--side) calc(10px + var(--bottom)); background: var(--page); border-top: 1px solid var(--line); }
@@ -149,6 +151,7 @@ a { color: var(--accent); }
 .btn.danger { background: var(--bad); border-color: var(--bad); color: var(--sheet); }
 .btn.wide { width: 100%; }
 .btn:disabled { opacity: 0.45; }
+a.link { display: inline-flex; align-items: center; }
 .link { min-height: 44px; padding: 8px 0; border: 0; background: none; color: var(--accent); font-weight: 600; text-align: start; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .stack { display: grid; gap: 10px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -156,9 +159,11 @@ a { color: var(--accent); }
 
 /* ---------- Арабский текст ---------- */
 
-.ar { font-family: 'Naskh', serif; line-height: 1.95; letter-spacing: 0; unicode-bidi: isolate; }
+.ar { font-family: 'Naskh', 'Golos', serif; line-height: 1.95; letter-spacing: 0; unicode-bidi: isolate; }
 .ar-word { font-size: calc(1.5rem * var(--ar-scale)); font-weight: 500; line-height: 1.8; }
 .ar-text { font-size: calc(1.375rem * var(--ar-scale)); }
+/* Арабский предлог внутри перевода */
+.ar.inside { font-size: 1.15em; line-height: 1.3; }
 .ar .hl { color: var(--mark); font-weight: 700; }
 .gap { display: inline-block; min-width: 3.2em; border-bottom: 2px solid var(--mark); }
 
@@ -227,7 +232,8 @@ a { color: var(--accent); }
 .field small, .hint { color: var(--ink-soft); font-size: 0.875rem; font-weight: 400; }
 .input { width: 100%; min-height: 50px; padding: 11px 14px; border: 1.5px solid var(--field-line); border-radius: 12px; background: var(--field); font-size: 1.0625rem; line-height: 1.4; appearance: none; -webkit-appearance: none; }
 .input:focus { outline: 3px solid var(--gold); outline-offset: 0; border-color: var(--accent); }
-.input.ar { font-size: calc(1.625rem * var(--ar-scale)); line-height: 1.85; padding: 2px 14px; min-height: 60px; text-align: right; }
+/* Поле обрезает всё, что выше строки: в тесной строке дамма над хамзой становится похожа на фатху */
+.input.ar { font-size: calc(1.625rem * var(--ar-scale)); line-height: 2; padding: 2px 14px; min-height: 60px; text-align: right; }
 textarea.input { resize: none; field-sizing: content; }
 select.input { background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 7px 7px; background-position: right 21px center, right 15px center; background-repeat: no-repeat; padding-right: 40px; text-overflow: ellipsis; }
 .error { color: var(--bad); font-size: 0.9375rem; font-weight: 600; }
@@ -235,8 +241,11 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; border: 0; padding: 0; margin: 0; }
 .seg button { min-height: 46px; padding: 6px 4px; border: 1.5px solid var(--field-line); border-radius: 12px; background: var(--field); font-weight: 600; font-size: 0.9375rem; line-height: 1.15; }
 .seg button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.seg.days { gap: 4px; }
+.seg.days { gap: 3px; }
 .seg.days button { padding-inline: 0; }
+.sheet .seg.days { margin-inline: -8px; }
+/* Семь кнопок в ряд стали бы уже 44 точек */
+@media (max-width: 374px) { .seg.days { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); } }
 .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .times .input { min-width: 0; padding-inline: 4px; text-align: center; }
 /* Часики съедают место, а поле и так открывается нажатием */
@@ -256,7 +265,7 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 
 /* ---------- Панель харакатов ---------- */
 
-.harakat { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; padding: 5px 4px; background: var(--accent-soft); border-top: 1px solid var(--line); }
+.harakat { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 5px 2px; background: var(--accent-soft); border-top: 1px solid var(--line); }
 .harakat button { min-width: 0; height: 46px; border: 0; border-radius: 9px; background: var(--sheet); display: grid; place-items: center; font-family: 'Naskh', serif; font-size: 1.625rem; line-height: 46px; padding: 0; }
 .harakat button:active { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 374px) { .harakat { grid-template-columns: repeat(4, 1fr); } .harakat button { height: 44px; } }
@@ -314,7 +323,7 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 @keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 
 .options { display: grid; gap: 8px; padding-bottom: calc(12px + var(--bottom)); }
-.option { width: 100%; min-height: 52px; padding: 6px 14px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid var(--field-line); border-radius: 14px; background: var(--sheet); color: var(--ink); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.option { width: 100%; min-height: 52px; padding: 6px 14px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid var(--field-line); border-radius: 14px; background: var(--sheet); color: var(--ink); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 .option .ar-word { line-height: 1.6; }
 .option .icon { width: 20px; height: 20px; }
 .option[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -371,6 +380,7 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 /* Низкий экран: ответы в два столбца, чтобы вопрос не сжимался */
 @media (max-height: 610px) {
   .options { grid-template-columns: 1fr 1fr; }
+  .options .option:not(.next) { padding-inline: 8px; font-size: 0.9375rem; }
   .options .next { grid-column: 1 / -1; margin-top: 0; }
   .ask .face { padding: 12px 14px; }
   .ask .mid { gap: 8px; }
@@ -382,7 +392,7 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
   .built, .pool { gap: 6px; }
   .built button, .pool button { min-height: 44px; padding-inline: 10px; }
 }
-@media (max-width: 374px) { .head h1 { font-size: 0.875rem; padding: 0 2px; } .head .icon-btn { width: 40px; } .head { gap: 0; } .answers { gap: 8px; } .answers .btn { font-size: 1rem; gap: 6px; padding-inline: 4px; } }
+@media (max-width: 374px) { .head h1 { font-size: 0.875rem; padding: 0 2px; } .head h1:first-child { padding-left: 14px; } .options .option:not(.next) { font-size: 0.875rem; } .head { gap: 0; padding-inline: 2px; } .answers { gap: 8px; } .answers .btn { font-size: 1rem; gap: 6px; padding-inline: 4px; } }
 
 .check { cursor: pointer; }
 .check input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
@@ -406,7 +416,7 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 /* Открыта клавиатура: места мало, важнее всего слово и само предложение */
 :root[data-typing] .writing { gap: 6px; margin-top: -12px; }
 :root[data-typing] .writing .field > span { display: none; }
-:root[data-typing] .writing .input { line-height: 1.6; padding-block: 2px; }
+:root[data-typing] .writing .input { line-height: 1.9; padding-block: 0; }
 .phrase { display: flex; align-items: center; padding-right: 6px; }
 .phrase .icon-btn { color: var(--accent); }
 .own { flex: 1; min-width: 0; min-height: 60px; padding: 8px 6px 10px 16px; display: grid; gap: 2px; border: 0; background: none; text-align: start; }
@@ -462,7 +472,7 @@ dialog form, dialog .stack { margin-top: 18px; }
 .home-top .sync { color: var(--on-deep-soft); margin-top: 4px; }
 a.sync { min-height: 44px; font-weight: 600; }
 .between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.between .link { min-height: 30px; padding: 0; font-size: 0.9375rem; }
+.between .link { margin-block: -8px; padding: 0; font-size: 0.9375rem; }
 .steps.short > li { align-items: center; }
 .welcome-title { font-family: 'Amiri', serif; font-size: 2.5rem; line-height: 1.8; }
 .steps { display: grid; gap: 14px; counter-reset: s; }
@@ -479,7 +489,8 @@ table.cols td { padding: 8px 0; border-top: 1px solid var(--line); vertical-alig
 table.cols tr:first-child td { border-top: 0; }
 table.cols td + td { color: var(--ink-soft); text-align: right; padding-left: 12px; }
 
-.dup { padding: 12px 16px; display: grid; gap: 10px; }
+.dup { padding: 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (max-width: 374px) { .dup { padding-inline: 10px; } .dup .seg { gap: 4px; } .dup .seg button { font-size: 0.8125rem; padding-inline: 1px; } }
 .dup .pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; }
 .dup .pair .ar { text-align: right; }
 

@@ -3,7 +3,7 @@ import type { Direction } from '../db/settings.ts'
 import { usePicture } from '../hooks.ts'
 import { bareKey } from '../rules/arabic.ts'
 import { Icon } from './Icon.tsx'
-import { Ar, Example } from './ui.tsx'
+import { Ar, Example, Ru } from './ui.tsx'
 
 export const sizeClass = (ar: string) => (bareKey(ar).length > 11 ? 'big long' : 'big')
 
@@ -23,7 +23,7 @@ export function WordFull({ word }: { word: Word }) {
       <p lang="ar" dir="rtl" className={`ar ${sizeClass(word.ar)}`}>
         {word.ar}
       </p>
-      <p className="meaning">{word.ru}</p>
+      <p className="meaning"><Ru>{word.ru}</Ru></p>
       {forms.length > 0 && (
         <dl className="forms">
           {forms.map(([name, key]) => (
@@ -39,7 +39,7 @@ export function WordFull({ word }: { word: Word }) {
       {word.example && (
         <div className="sample">
           <Example word={word} mode="mark" />
-          {word.exampleRu && <p className="muted">{word.exampleRu}</p>}
+          {word.exampleRu && <p className="muted"><Ru>{word.exampleRu}</Ru></p>}
         </div>
       )}
     </>
@@ -60,7 +60,7 @@ export function Card(p: { word: Word; direction: Direction; open: boolean; hint:
     <div className={`flip ${p.open ? 'open' : ''}`}>
       <div className="face front" aria-hidden={p.open} onClick={p.open ? undefined : p.onOpen}>
         <div className="mid">
-          {arabicFirst ? arabic : <p className="meaning">{word.ru}</p>}
+          {arabicFirst ? arabic : <p className="meaning"><Ru>{word.ru}</Ru></p>}
           {canHint && p.hint && <Example word={word} mode={arabicFirst ? 'plain' : 'gap'} />}
         </div>
         {canHint && !p.hint && (

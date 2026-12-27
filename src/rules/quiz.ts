@@ -90,14 +90,33 @@ export function spellings(ar: string): string[] {
 /** «اِشْتَكَى مِن» → «اِشْتَكَى»: предлог рядом с глаголом можно не писать. */
 const core = (s: string) => tokenize(s).filter((t) => !PARTICLES.has(softKey(t))).join(' ') || s
 
-const fits = (typed: string, ar: string) => spellings(ar).some((s) => softKey(s) === typed || softKey(core(s)) === typed)
+/** Без пометок в скобках и знаков: остаются только арабские слова. */
+const wordsOnly = (s: string) => cleanText(s.replace(/\([^)]*\)?|[^\u0600-\u06FF\s]|[؛،؟]/g, ' '))
+
+/**
+ * На карточке может стоять «نَقْصٌ / نَقَائِصُ ; عَيْبٌ». Верно и всё подряд, и слово вместе с множественным числом,
+ * и оба слова без него. Начинать с того, что стоит после «/», нельзя: это не само слово.
+ */
+function together(ar: string): string[] {
+  const bits = ar.replace(/\([^)]*\)?/g, ' ').split(/([;,؛،/])/)
+  const out = [bits.filter((_, i) => i % 2 === 0 && bits[i - 1] !== '/').join(' ')]
+  for (let i = 0; i < bits.length; i += 2) {
+    if (bits[i - 1] !== '/') for (let j = i + 2; j < bits.length; j += 2) out.push(bits.slice(i, j + 1).join(' '))
+  }
+  return out.map(wordsOnly).filter((s) => s.includes(' '))
+}
+
+const accepted = (ar: string) => [...spellings(ar), ...together(ar)]
+
+const fits = (typed: string, ar: string) => accepted(ar).some((s) => softKey(s) === typed || softKey(core(s)) === typed)
 
 /** exact: верно; soft: верно, но надо показать правильное написание; other: другое слово с тем же переводом. */
 export type Verdict = 'exact' | 'soft' | 'other' | 'wrong'
 
 export function checkWriting(typed: string, word: QuizWord, all: readonly QuizWord[]): Verdict {
-  if (spellings(word.ar).some((s) => bareKey(s) === bareKey(typed))) return 'exact'
-  const key = softKey(typed)
+  const said = wordsOnly(typed)
+  if (accepted(word.ar).some((s) => bareKey(s) === bareKey(said))) return 'exact'
+  const key = softKey(said)
   if (fits(key, word.ar)) return 'soft'
   const mine = new Set(meanings(word.ru))
   return all.some((w) => w.id !== word.id && meanings(w.ru).some((m) => mine.has(m)) && fits(key, w.ar)) ? 'other' : 'wrong'
