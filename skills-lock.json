@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "apple-design": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "d1286bfd40bb6612bda04ae5d3bdc9dcbafe13980e97d5e721b076a7b90942ad",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "arabic-rtl": {
+      "commit": "927589140a00cf5290ac3a17d45f0f1dbc96206a",
+      "computedHash": "0ec65507639e49976c6b63dd9f27842a0ce235ca9b052b4f1ff408e1344f5897",
+      "skillPath": "skills/arabic-rtl/SKILL.md",
+      "source": "asasemahmed/MasrKit",
+      "sourceType": "github"
+    },
+    "progressive-web-app": {
+      "commit": "2f4f79f84d87bb52fa492874e2584be67ad04196",
+      "computedHash": "60841fe71b9bddd75aac3dc479d8248a9f5d57c23875f7eb7ab4e1abff5b9cc7",
+      "skillPath": "plugins/progressive-web-app/skills/progressive-web-app/SKILL.md",
+      "source": "secondsky/claude-skills",
+      "sourceType": "github"
+    },
+    "supabase": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
+      "skillPath": "skills/supabase/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

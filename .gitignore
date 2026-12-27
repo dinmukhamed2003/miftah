@@ -1,0 +1,30 @@
+# Секреты
+.env
+.env.*
+!.env.example
+
+# Личное: описание проекта хранится только на компьютере
+ZADANIE.md
+
+# Выгрузки слов и копии с прогрессом
+*.xlsx
+*.miftah
+/lichnoe/
+
+# Скиллы ставятся заново по skills-lock.json
+.claude/
+.agents/
+
+# Сборка и проверки
+node_modules/
+dist/
+dev-dist/
+coverage/
+test-results/
+playwright-report/
+*.log
+
+# Система
+.DS_Store
+Thumbs.db
+desktop.ini
