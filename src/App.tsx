@@ -1,18 +1,21 @@
+import { useEffect } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { DialogHost } from './components/dialogs.tsx'
 import { HarakatBar } from './components/Harakat.tsx'
 import { Icon, type IconName } from './components/Icon.tsx'
 import { Link } from './components/ui.tsx'
-import { useKeyboard, useLook, useSettings } from './hooks.ts'
+import { closeDays } from './db/runs.ts'
+import { useKeyboard, useLook, useSettings, useToday } from './hooks.ts'
 import { useRoute, type Route } from './router.ts'
 import type { Settings } from './db/settings.ts'
 import { AddScreen } from './screens/Add.tsx'
-import { CardsScreen } from './screens/Cards.tsx'
 import { DeckScreen, DecksScreen, FolderScreen } from './screens/Decks.tsx'
+import { ExamScreen } from './screens/Exam.tsx'
 import { ExcelScreen } from './screens/Excel.tsx'
 import { HelpScreen } from './screens/Help.tsx'
 import { HomeScreen } from './screens/Home.tsx'
 import { PlacesScreen } from './screens/Places.tsx'
+import { RunScreen } from './screens/Run.tsx'
 import { SearchScreen } from './screens/Search.tsx'
 import { SettingsScreen } from './screens/Settings.tsx'
 import { SoonScreen } from './screens/Soon.tsx'
@@ -27,7 +30,10 @@ const TABS: { to: string; title: string; icon: IconName }[] = [
   { to: 'progress', title: 'Прогресс', icon: 'progress' },
 ]
 
-function pick(route: Route, s: Settings) {
+/** Здесь не предлагаем обновиться: перезагрузка прервала бы дело. */
+const BUSY = new Set(['urok', 'test', 'povtorenie', 'ekzamen', 'oshibki', 'slovo', 'excel'])
+
+function pick(route: Route, s: Settings, day: string) {
   const [name = '', id = ''] = route.path
   switch (name) {
     case 'kolody': return <DecksScreen />
@@ -37,13 +43,19 @@ function pick(route: Route, s: Settings) {
     case 'slovo': return <WordScreen key={route.full} id={id === 'novoe' ? null : id} deckId={route.query.get('koloda')} />
     case 'excel': return <ExcelScreen />
     case 'otmetit': return <PlacesScreen />
-    case 'karty': return <CardsScreen key={route.full} address={route.full} query={route.query} settings={s} />
+    case 'urok':
+    case 'test':
+    case 'povtorenie':
+    case 'ekzamen':
+    case 'oshibki':
+      // Без адреса колод «Учить перед экзаменом» сначала спрашивает, что учить
+      return name === 'ekzamen' && !route.query.toString() ? <ExamScreen /> : <RunScreen key={route.full} address={route.full} settings={s} />
     case 'poisk': return <SearchScreen />
     case 'nastroyki': return <SettingsScreen settings={s} />
     case 'pomosch': return <HelpScreen />
     case 'praktika': return <SoonScreen title="Практика" text="Спринт, «Переведи предложение», «Своё предложение» и «Ошибки дня» появятся на этапе 3." />
     case 'progress': return <SoonScreen title="Прогресс" text="Рост слов, график за 30 дней и дни подряд появятся на этапе 3." />
-    default: return <HomeScreen settings={s} />
+    default: return <HomeScreen key={day} settings={s} />
   }
 }
 
@@ -52,6 +64,8 @@ export function App() {
   const route = useRoute()
   const arabicField = useKeyboard(route.full)
   useLook(settings)
+  const day = useToday()
+  useEffect(() => void closeDays(day).catch(console.error), [day])
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
@@ -64,7 +78,7 @@ export function App() {
   const tab = TABS.find((t) => t.to === here)
   return (
     <div className="app">
-      {needRefresh && here !== 'karty' && here !== 'slovo' && here !== 'excel' && (
+      {needRefresh && !BUSY.has(here) && (
         <div className="update">
           Доступно обновление
           <button className="btn" onClick={() => void updateServiceWorker(true)}>
@@ -72,7 +86,7 @@ export function App() {
           </button>
         </div>
       )}
-      {pick(route, settings)}
+      {pick(route, settings, day)}
       {arabicField && <HarakatBar />}
       {tab && (
         <nav className="nav" aria-label="Разделы">

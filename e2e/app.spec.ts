@@ -1,49 +1,31 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { begin, finish, fits, nav, read } from './pupil.ts'
 
-async function begin(page: Page) {
-  const problems: string[] = []
-  page.on('pageerror', (e) => problems.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))
-  await page.goto('')
-  await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
-  await page.getByRole('button', { name: 'Начать' }).click()
-  await expect(page.getByRole('link', { name: 'УЧИТЬ' })).toBeVisible()
-  return problems
-}
-
-const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name })
-
-/** Ничего не вылезает вбок. */
-async function fits(page: Page) {
-  const extra = await page.evaluate(() => {
-    const w = document.documentElement.clientWidth
-    return [...document.querySelectorAll('.app *')]
-      .filter((e) => !e.closest('.leave, .face') && (e.getBoundingClientRect().right > w + 1 || e.getBoundingClientRect().left < -1))
-      .map((e) => `${e.tagName}.${e.className}`)
-  })
-  expect(extra).toEqual([])
-}
-
-test('первый запуск и просмотр пробной колоды', async ({ page }) => {
+test('карточки перед экзаменом: переворот, подсказка, «Не знаю» возвращает', async ({ page }) => {
   const problems = await begin(page)
   await expect(page.getByText('0 повторить · 10 новых')).toBeVisible()
   await fits(page)
-  await page.getByRole('link', { name: 'УЧИТЬ' }).click()
+  await nav(page, 'Колоды').click()
+  await page.getByRole('link', { name: /Учить перед экзаменом/ }).click()
+  await expect(page.getByRole('button', { name: 'Выберите колоды' })).toBeDisabled()
+  await page.getByRole('checkbox').check()
+  await fits(page)
+  await page.getByRole('button', { name: 'Начать: 10 слов' }).click()
   const show = page.getByRole('button', { name: 'Показать перевод' })
+  await expect(show).toBeVisible()
   // До переворота перевод не виден
-  await expect(page.getByText('книга', { exact: true })).toBeHidden()
+  await expect(page.locator('.back .meaning')).toBeHidden()
   await page.getByRole('button', { name: 'Подсказка' }).click()
-  await expect(page.locator('.front .ar-text')).toHaveText('هٰذَا كِتَابٌ جَدِيدٌ')
-  // «Не знаю» возвращает карточку в конец
+  await expect(page.locator('.front .ar-text')).toBeVisible()
   await show.click()
-  await expect(page.getByText('книга', { exact: true })).toBeVisible()
+  await expect(page.locator('.deal .back .meaning')).toBeVisible()
   await page.getByRole('button', { name: 'Не знаю' }).click()
   await expect(page.getByText('0 из 10')).toBeVisible()
-  for (let i = 0; i < 10; i++) {
-    await show.click()
-    await page.getByRole('button', { name: 'Знаю', exact: true }).click()
-  }
-  await expect(page.getByText('Просмотрено: 10 слов')).toBeVisible()
+  expect(await finish(page, 'exam')).toHaveLength(10)
+  await expect(page.getByText('Все слова отмечены «Знаю»: 10')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Вспомнились не сразу' })).toBeVisible()
+  // Расписание не изменилось
+  expect((await read<{ due: string | null }>(page, 'progress')).every((p) => p.due === null)).toBe(true)
   expect(problems).toEqual([])
 })
 
@@ -127,11 +109,15 @@ test('части колоды при смене числа слов в день'
   await nav(page, 'Колоды').click()
   await page.getByRole('link', { name: /Пробная/ }).click()
   await page.getByRole('link', { name: /Часть 2/ }).click()
-  await expect(page.getByText('0 из 5')).toBeVisible()
+  await expect(page.getByText('0 из 25')).toBeVisible()
+  // Учится именно вторая часть
+  await expect(page.locator('.meaning')).toHaveText('мечеть')
   await page.getByRole('button', { name: 'Назад' }).click()
+  await expect(page.getByRole('heading', { name: 'Пробная колода' })).toBeVisible()
   await page.getByRole('button', { name: 'Назад' }).click()
   await nav(page, 'Главная').click()
   await expect(page.getByText('часть 2 из 2')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Продолжить урок' })).toBeVisible()
 })
 
 test('копия и восстановление', async ({ page }) => {

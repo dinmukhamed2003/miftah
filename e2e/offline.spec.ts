@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { begun, finish } from './pupil.ts'
 
 test.use({ serviceWorkers: 'allow' })
 
@@ -13,6 +14,9 @@ test('после первого открытия работает без свя�
   await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
   await page.getByRole('button', { name: 'Начать' }).click()
   await page.getByRole('link', { name: 'УЧИТЬ' }).click()
-  await expect(page.locator('.front')).toContainText('كِتَابٌ')
+  await expect(page.locator('.face')).toContainText('كِتَابٌ')
   expect(await page.evaluate(() => document.fonts.check("40px 'Naskh'", 'كتاب'))).toBe(true)
+  await begun(page)
+  await finish(page)
+  await expect(page.getByRole('heading', { name: 'Итог дня' })).toBeVisible()
 })

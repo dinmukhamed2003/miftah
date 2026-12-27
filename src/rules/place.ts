@@ -18,7 +18,7 @@ const PUNCT = /[.,!?;:«»"'()[\]{}…\-–—/\\\u060C\u061B\u061F\u066A-\u066D
 const tokenKey = (t: string) => softKey(t.replace(PUNCT, ''))
 
 /** Предлоги, которые часто пишут рядом с глаголом: «اِشْتَكَى مِن». Сами по себе они не ищутся. */
-const PARTICLES = new Set(
+export const PARTICLES = new Set(
   ['في', 'من', 'على', 'عن', 'إلى', 'الى', 'ب', 'ل', 'مع', 'ك', 'بـ', 'لـ', 'و', 'أن', 'أو'].map(softKey),
 )
 

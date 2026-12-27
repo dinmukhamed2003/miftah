@@ -1,25 +1,60 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { saveBackup } from '../backupFile.ts'
 import { Icon, KeyIcon } from '../components/Icon.tsx'
 import { Bar, Link } from '../components/ui.tsx'
-import { db } from '../db/schema.ts'
+import { addExtra } from '../db/runs.ts'
 import { saveSetting, type Settings } from '../db/settings.ts'
-import { cardsUrl, currentGoal } from '../study.ts'
+import { today } from '../rules/day.ts'
+import { wordsCount } from '../rules/names.ts'
+import { go } from '../router.ts'
+import { HOME_LESSON, homeState, type HomeState } from '../study.ts'
 
 const MONTH = 30 * 24 * 60 * 60 * 1000
 
+/** Одна большая кнопка: что делать прямо сейчас. */
+function Learn({ state: { plan, goal, open, freshHere } }: { state: HomeState }) {
+  const gold = (to: string, text: string, icon: ReactNode) => (
+    <Link to={to} className="btn gold learn">
+      {icon} {text}
+    </Link>
+  )
+  if (open) return gold(HOME_LESSON, 'Продолжить урок', <KeyIcon />)
+  if (!goal) return gold('dobavit', 'Добавить слова', <Icon name="plus" />)
+  if (plan.done) {
+    const more = async () => {
+      await addExtra(today())
+      go(HOME_LESSON)
+    }
+    return (
+      <>
+        <p className="ready">
+          <Icon name="check" /> Готово
+        </p>
+        {!plan.overload && plan.freshLeft > 0 && (
+          <button className="btn extra" onClick={() => void more()}>
+            Ещё 5 слов
+          </button>
+        )}
+      </>
+    )
+  }
+  if (plan.repeats > 0 || freshHere > 0) return gold(HOME_LESSON, 'УЧИТЬ', <KeyIcon />)
+  return (
+    <>
+      <p className="over">Выбранная колода закончилась.</p>
+      {gold('kolody', 'Выбрать следующую', <Icon name="decks" />)}
+    </>
+  )
+}
+
 export function HomeScreen({ settings }: { settings: Settings }) {
-  const data = useLiveQuery(async () => {
-    const progress = (await db.progress.toArray()).filter((p) => !p.deleted)
-    return { goal: await currentGoal(settings), fresh: progress.filter((p) => p.startedAt === null).length }
-  }, [settings])
+  const data = useLiveQuery(() => homeState(settings), [settings])
   const [openedAt] = useState(() => Date.now())
 
   const goal = data?.goal
-  const partCount = goal?.view?.parts.length ?? 0
-  // УЧИТЬ открывает часть, до которой дошли
-  const learn = goal?.view && goal.part ? cardsUrl({ kind: 'part', id: goal.view.deck.id, part: goal.part.number }) : null
+  const plan = data?.plan
+  const partCount = goal?.view.parts.length ?? 0
   const needBackup =
     settings.firstUseAt > 0 &&
     openedAt - Math.max(settings.lastBackupAt ?? settings.firstUseAt, settings.backupAskedAt ?? 0) > MONTH
@@ -42,25 +77,18 @@ export function HomeScreen({ settings }: { settings: Settings }) {
           </div>
           <div className="today">
             <h2>Сегодня</h2>
-            <p>{data ? `0 повторить · ${Math.min(settings.newPerDay, data.fresh)} новых` : '\u00A0'}</p>
+            <p>{!plan ? '\u00A0' : plan.done ? `Выучено: ${wordsCount(plan.learnedToday)}` : `${plan.repeats} повторить · ${plan.fresh} новых`}</p>
           </div>
-          {learn ? (
-            <Link to={learn} className="btn gold learn">
-              <KeyIcon /> УЧИТЬ
-            </Link>
-          ) : (
-            data && (
-              <Link to="dobavit" className="btn gold learn">
-                <Icon name="plus" /> Добавить слова
-              </Link>
-            )
-          )}
+          {data && <Learn state={data} />}
         </div>
         <div style={{ padding: '22px var(--side) 28px' }}>
-          {goal?.view && goal.part && learn && (
+          {plan?.overload && (
+            <p className="note">Сначала повторим накопившееся, поэтому новых слов сегодня нет.{plan.done && ' Остальные повторения придут завтра.'}</p>
+          )}
+          {goal?.part && (
             <section className="block">
               <h2>Продолжить</h2>
-              <Link to={learn} className="sheet continue">
+              <Link to={`koloda/${goal.view.deck.id}`} className="sheet continue">
                 <strong>
                   {goal.folder ? `${goal.folder.name}: ` : ''}
                   {goal.view.deck.name}

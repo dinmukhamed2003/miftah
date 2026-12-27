@@ -45,7 +45,7 @@ export async function createFolder(name: string): Promise<string> {
 
 export async function createDeck(name: string, folderId: string | null): Promise<string> {
   const id = newId()
-  await db.decks.add({ id, name: cleanText(name), folderId, updatedAt: now(), deleted: 0 })
+  await db.decks.add({ id, name: cleanText(name), folderId, reviewed: [], tested: 0, updatedAt: now(), deleted: 0 })
   return id
 }
 
@@ -134,7 +134,7 @@ function tidy(d: WordDraft): WordDraft {
 }
 
 const emptyProgress = (id: string): Progress => ({
-  id, part: null, step: 0, due: null, startedAt: null, errors: 0, streak: 0, updatedAt: now(), deleted: 0,
+  id, part: null, step: 0, due: null, startedAt: null, errors: 0, streak: 0, known: 0, updatedAt: now(), deleted: 0,
 })
 
 async function nextOrder(deckId: string): Promise<number> {

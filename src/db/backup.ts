@@ -1,8 +1,8 @@
-import { db, type Deck, type Folder, type Picture, type Progress, type SettingRow, type Word } from './schema.ts'
+import { db, type Answer, type Day, type Deck, type Folder, type Picture, type Progress, type SettingRow, type Word } from './schema.ts'
 import { saveSetting } from './settings.ts'
 
 /** Номер вида копии. При изменении структуры увеличивается, старые копии должны читаться. */
-const FORMAT = 1
+const FORMAT = 2
 
 export interface Backup {
   app: 'miftah'
@@ -12,6 +12,8 @@ export interface Backup {
   decks: Deck[]
   words: Word[]
   progress: Progress[]
+  answers: Answer[]
+  days: Day[]
   pictures: (Omit<Picture, 'data'> & { data: string })[]
   settings: SettingRow[]
 }
@@ -41,6 +43,8 @@ export async function makeBackup(): Promise<Backup> {
     decks: live(await db.decks.toArray()),
     words: live(await db.words.toArray()),
     progress: live(await db.progress.toArray()),
+    answers: live(await db.answers.toArray()),
+    days: live(await db.days.toArray()),
     pictures: live(await db.pictures.toArray()).map((p) => ({ ...p, data: toBase64(p.data) })),
     settings: await db.settings.toArray(),
   }))
@@ -58,7 +62,14 @@ export function readBackup(text: string): Backup {
   if (typeof b.format !== 'number' || b.format > FORMAT) {
     throw new Error('Копия сделана в более новой версии приложения. Сначала обновите приложение.')
   }
-  const lists = [b.folders, b.decks, b.words, b.progress, b.pictures, b.settings]
+  // Копии с этапа 1: журнала ответов ещё не было
+  if (b.format === 1 && Array.isArray(b.decks) && Array.isArray(b.progress)) {
+    b.decks = b.decks.map((d) => ({ ...d, reviewed: [], tested: 0 }))
+    b.progress = b.progress.map((p) => ({ ...p, known: 0 }))
+    b.answers = []
+    b.days = []
+  }
+  const lists = [b.answers, b.days, b.folders, b.decks, b.words, b.progress, b.pictures, b.settings]
   if (!lists.every(Array.isArray)) throw new Error('Копия повреждена: в ней не хватает данных.')
   const decks = new Set(b.decks.map((d) => d.id))
   const good =
@@ -79,6 +90,8 @@ export async function restoreBackup(b: Backup): Promise<void> {
     await db.decks.bulkAdd(b.decks)
     await db.words.bulkAdd(b.words)
     await db.progress.bulkAdd(b.progress)
+    await db.answers.bulkAdd(b.answers)
+    await db.days.bulkAdd(b.days)
     await db.pictures.bulkAdd(pictures)
     await db.settings.bulkAdd(b.settings)
     await saveSetting('seeded', true)

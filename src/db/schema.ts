@@ -1,5 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie'
 import type { WordType } from '../rules/columns.ts'
+import type { DayState } from '../rules/day.ts'
+import type { LogKind, Run, RunKind } from '../rules/run.ts'
 
 /** У каждой записи: дата изменения и отметка об удалении. Они понадобятся для обмена с сервером. */
 interface Synced {
@@ -16,6 +18,10 @@ export interface Deck extends Synced {
   id: string
   name: string
   folderId: string | null
+  /** Номера троек частей, по которым уже было общее повторение: 1 это части 1–3. */
+  reviewed: number[]
+  /** Сколько слов было в колоде, когда прошли тест после неё. */
+  tested: number
 }
 
 export interface Word extends Synced {
@@ -57,6 +63,36 @@ export interface Progress extends Synced {
   startedAt: number | null
   errors: number
   streak: number
+  /** «Уже знаю»: ждёт одной проверки письмом. */
+  known: 0 | 1
+}
+
+/** Журнал ответов. Записи только добавляются, «Отменить» ставит отметку об удалении. */
+export interface Answer extends Synced {
+  id: string
+  wordId: string
+  /** Учебный день, ГГГГ-ММ-ДД. */
+  day: string
+  at: number
+  kind: LogKind
+  ok: 0 | 1
+}
+
+export interface Day extends Synced {
+  /** Учебный день, ГГГГ-ММ-ДД. */
+  id: string
+  state: DayState
+}
+
+/** Незаконченное или только что законченное занятие. По одному каждого вида, только на этом телефоне. */
+export interface RunRow {
+  id: RunKind
+  run: Run
+  /** Что вернуть, если нажать «Отменить». */
+  undo: { run: Run; progress: Progress[]; answers: string[]; dayClosed: boolean } | null
+  /** Когда последний раз нажали «Отменить»: экран по нему понимает, что задание началось заново. */
+  undone: number
+  updatedAt: number
 }
 
 export interface SettingRow {
@@ -71,6 +107,9 @@ export type MiftahDb = Dexie & {
   words: EntityTable<Word, 'id'>
   pictures: EntityTable<Picture, 'id'>
   progress: EntityTable<Progress, 'id'>
+  answers: EntityTable<Answer, 'id'>
+  days: EntityTable<Day, 'id'>
+  runs: EntityTable<RunRow, 'id'>
   settings: EntityTable<SettingRow, 'key'>
 }
 
@@ -88,6 +127,13 @@ export function openDb(name = 'miftah'): MiftahDb {
     progress: 'id, due',
     settings: 'key',
   })
+  // Этап 2: журнал ответов, дни, прерванный урок, «Уже знаю»
+  db.version(2)
+    .stores({ answers: 'id, day, wordId', days: 'id', runs: 'id' })
+    .upgrade(async (tx) => {
+      await tx.table('progress').toCollection().modify({ known: 0 })
+      await tx.table('decks').toCollection().modify({ reviewed: [], tested: 0 })
+    })
   return db
 }
 

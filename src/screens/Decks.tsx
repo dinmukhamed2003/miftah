@@ -8,7 +8,8 @@ import {
 } from '../db/store.ts'
 import { byName, plural, wordsCount } from '../rules/names.ts'
 import { back, go } from '../router.ts'
-import { cardsUrl, isStarted, viewDeck } from '../study.ts'
+import { cardsUrl, isStarted, lessonUrl, offersOf, viewDeck } from '../study.ts'
+import { askTest, OfferNote } from './RunEnd.tsx'
 
 interface Totals {
   total: number
@@ -125,6 +126,21 @@ export function DecksScreen() {
           </ul>
         </section>
       )}
+      {totals.size > 0 && (
+        <ul className="list" style={{ marginTop: 26 }}>
+          <li>
+            <Link to="ekzamen" className="item">
+              <Icon name="exam" />
+              <span>
+                <span className="t">Учить перед экзаменом</span>
+                <br />
+                <span className="muted small">Все слова выбранных колод карточками</span>
+              </span>
+              <Icon name="go" className="go" />
+            </Link>
+          </li>
+        </ul>
+      )}
       {folders.length + decks.length === 0 && <p className="empty">Колод пока нет. Создайте первую и добавьте в неё слова.</p>}
       {unplaced > 0 && (
         <section className="block">
@@ -211,8 +227,8 @@ export function FolderScreen({ id }: { id: string }) {
             Новая колода
           </button>
           {total > 0 && (
-            <button className="btn main" onClick={() => go(cardsUrl({ kind: 'folder', id }))}>
-              Смотреть всю папку
+            <button className="btn main" onClick={() => go(lessonUrl({ kind: 'folder', id }))}>
+              Учить всю папку
             </button>
           )}
         </>
@@ -287,8 +303,8 @@ export function DeckScreen({ id }: { id: string }) {
             Добавить слово
           </button>
           {words.length > 0 && (
-            <button className="btn main" onClick={() => go(cardsUrl({ kind: 'deck', id }))}>
-              Смотреть колоду
+            <button className="btn main" onClick={() => go(lessonUrl({ kind: 'deck', id }))}>
+              Учить колоду
             </button>
           )}
         </>
@@ -300,13 +316,14 @@ export function DeckScreen({ id }: { id: string }) {
           {folder && `, папка «${folder.name}»`}
         </p>
         {words.length > 0 && <Bar value={started} total={words.length} />}
+        <OfferNote offers={offersOf(view)} />
       </div>
       {parts.length > 1 && (
         <section className="block" style={{ marginTop: 22 }}>
           <h2>Части</h2>
           <div className="parts">
             {parts.map((p) => (
-              <Link key={p.number} to={cardsUrl({ kind: 'part', id, part: p.number })} className={`part ${p.state}`}>
+              <Link key={p.number} to={lessonUrl({ kind: 'part', id, part: p.number })} className={`part ${p.state}`}>
                 <b>
                   {p.state === 'done' && <Icon name="check" />}
                   {p.state === 'now' && <Icon name="play" className="full" />}
@@ -317,6 +334,24 @@ export function DeckScreen({ id }: { id: string }) {
             ))}
           </div>
         </section>
+      )}
+      {words.length > 0 && (
+        <ul className="list" style={{ marginTop: 22 }}>
+          <li>
+            <button className="item" onClick={() => void askTest(id)}>
+              <Icon name="test" />
+              <span className="t">Тест по колоде</span>
+              <Icon name="go" className="go" />
+            </button>
+          </li>
+          <li>
+            <Link to={cardsUrl({ kind: 'deck', id })} className="item">
+              <Icon name="exam" />
+              <span className="t">Учить перед экзаменом</span>
+              <Icon name="go" className="go" />
+            </Link>
+          </li>
+        </ul>
       )}
       {words.length > 0 ? (
         <section className="block" style={{ marginTop: 22 }}>

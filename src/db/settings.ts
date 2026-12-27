@@ -18,6 +18,8 @@ export interface Settings {
   arabicSize: ArabicSize
   current: Target | null
   lastDeckId: string | null
+  /** «Ещё 5 слов»: сколько новых добавлено сверх нормы в этот день. */
+  extra: { day: string; count: number } | null
   welcomed: boolean
   seeded: boolean
   firstUseAt: number
@@ -33,6 +35,7 @@ export const DEFAULTS: Settings = {
   arabicSize: 'normal',
   current: null,
   lastDeckId: null,
+  extra: null,
   welcomed: false,
   seeded: false,
   firstUseAt: 0,

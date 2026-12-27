@@ -2,8 +2,24 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { db } from './db/schema.ts'
 import { loadSettings, type Settings } from './db/settings.ts'
+import { today } from './rules/day.ts'
 
 export const useSettings = (): Settings | undefined => useLiveQuery(loadSettings)
+
+/** Учебный день. Меняется сам, если приложение осталось открытым на ночь. */
+export function useToday(): string {
+  const [day, setDay] = useState(today)
+  useEffect(() => {
+    const check = () => setDay(today())
+    const timer = setInterval(check, 60_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
+  return day
+}
 
 /** Тема и размер арабского текста. Тему запоминаем отдельно, чтобы экран не мигал при запуске. */
 export function useLook(s: Settings | undefined): void {
