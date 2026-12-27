@@ -1,17 +1,21 @@
-import { useEffect } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { DialogHost } from './components/dialogs.tsx'
 import { HarakatBar } from './components/Harakat.tsx'
 import { Icon, type IconName } from './components/Icon.tsx'
 import { Link } from './components/ui.tsx'
+import { firstBaseTaken, readAccount } from './db/base.ts'
 import { closeDays } from './db/runs.ts'
 import { useKeyboard, useLook, useSettings, useToday } from './hooks.ts'
 import { useRoute, type Route } from './router.ts'
 import type { Settings } from './db/settings.ts'
+import { LoadingScreen, PasswordScreen, SignInScreen } from './screens/Account.tsx'
 import { AddScreen } from './screens/Add.tsx'
 import { DeckScreen, DecksScreen, FolderScreen } from './screens/Decks.tsx'
 import { ExamScreen } from './screens/Exam.tsx'
 import { ExcelScreen } from './screens/Excel.tsx'
+import { FamilyScreen } from './screens/Family.tsx'
 import { HelpScreen } from './screens/Help.tsx'
 import { HomeScreen } from './screens/Home.tsx'
 import { HardScreen, MistakesScreen, PausedScreen, StarredScreen } from './screens/Lists.tsx'
@@ -22,9 +26,11 @@ import { RunScreen } from './screens/Run.tsx'
 import { SearchScreen } from './screens/Search.tsx'
 import { OwnScreen, SentencesScreen } from './screens/Sentences.tsx'
 import { SettingsScreen } from './screens/Settings.tsx'
+import { CodePage, ShareScreen, TakeScreen } from './screens/Share.tsx'
 import { SprintScreen } from './screens/Sprint.tsx'
 import { WelcomeScreen } from './screens/Welcome.tsx'
 import { WordScreen } from './screens/WordForm.tsx'
+import { canOpen, startSync } from './server/live.ts'
 import { kindOf } from './study.ts'
 
 const TABS: { to: string; title: string; icon: IconName }[] = [
@@ -36,7 +42,7 @@ const TABS: { to: string; title: string; icon: IconName }[] = [
 ]
 
 /** Здесь не предлагаем обновиться: перезагрузка прервала бы дело. */
-const BUSY = new Set(['slovo', 'excel', 'sprint', 'svoyo'])
+const BUSY = new Set(['slovo', 'excel', 'sprint', 'svoyo', 'vhod', 'parol', 'podelitsya', 'zabrat'])
 const isBusy = (here: string) => BUSY.has(here) || kindOf(here) !== undefined
 
 function pick(route: Route, s: Settings, day: string) {
@@ -65,26 +71,59 @@ function pick(route: Route, s: Settings, day: string) {
     case 'vazhnye': return <StarredScreen />
     case 'otlozhennye': return <PausedScreen />
     case 'progress': return <ProgressScreen day={day} />
+    case 'vhod': return <SignInScreen />
+    case 'parol': return <PasswordScreen />
+    case 'semya': return <FamilyScreen />
+    case 'podelitsya': return <ShareScreen key={id} id={id} />
+    case 'zabrat': return <TakeScreen />
+    case 'kod': return <CodePage raw={id} />
     default: return <HomeScreen key={day} settings={s} />
   }
 }
 
+const LATER = 'miftah.pozzhe'
+
 export function App() {
+  const [account] = useState(readAccount)
+  const [later, setLater] = useState(() => localStorage.getItem(LATER) !== null)
+  const loaded = useLiveQuery(canOpen)
   const settings = useSettings()
   const route = useRoute()
   const arabicField = useKeyboard(route.full)
   useLook(settings)
   const day = useToday()
   useEffect(() => void closeDays(day).catch(console.error), [day])
+  useEffect(startSync, [])
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW()
 
-  if (!settings) return <div className="app" />
-  if (!settings.welcomed) return <div className="app"><WelcomeScreen /></div>
-
   const here = route.path[0] ?? ''
+  const only = (screen: ReactNode) => (
+    <div className="app">
+      {screen}
+      <DialogHost />
+    </div>
+  )
+  // Ссылку с кодом колоды часто открывают в браузере, где никто не входил
+  if (here === 'kod' && !account) return only(<CodePage raw={route.path[1] ?? ''} />)
+  if (!settings || loaded === undefined) return <div className="app" />
+  if (!account) {
+    // Слова с прежних версий открываются и без входа: вдруг сейчас нет интернета
+    const old = settings.welcomed && !firstBaseTaken()
+    const skip = () => {
+      localStorage.setItem(LATER, '1')
+      setLater(true)
+    }
+    if (!old) return only(<WelcomeScreen account={null} />)
+    if (!later && here !== 'vhod') return only(<SignInScreen onLater={skip} />)
+  } else {
+    if (account.mustChange) return only(<PasswordScreen forced />)
+    if (!loaded) return only(<LoadingScreen />)
+    if (!settings.welcomed) return only(<WelcomeScreen account={account} />)
+  }
+
   const tab = TABS.find((t) => t.to === here)
   return (
     <div className="app">
@@ -98,7 +137,8 @@ export function App() {
       )}
       {pick(route, settings, day)}
       {arabicField && <HarakatBar />}
-      {tab && (
+      {/* По ссылке с кодом человек идёт дальше в «Колоды», меню ему нужно */}
+      {(tab || here === 'kod') && (
         <nav className="nav" aria-label="Разделы">
           {TABS.map((t) => (
             <Link key={t.to} to={t.to} className={t.icon === 'plus' ? 'plus' : ''} aria-current={t === tab ? 'page' : undefined} aria-label={t.title}>

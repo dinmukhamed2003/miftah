@@ -129,14 +129,17 @@ export function DecksScreen() {
           </ul>
         </section>
       )}
-      {totals.size > 0 && (
-        <ul className="list" style={{ marginTop: 26 }}>
-          <MenuItem to="ekzamen" icon="exam" title="Учить перед экзаменом" text="Все слова выбранных колод карточками" />
-          <MenuItem to="vazhnye" icon="star" title={starred > 0 ? `Важные слова: ${starred}` : 'Важные слова'} />
-          <MenuItem to="otlozhennye" icon="pause" title={paused > 0 ? `Отложенные слова: ${paused}` : 'Отложенные слова'} />
-        </ul>
-      )}
       {folders.length + decks.length === 0 && <p className="empty">Колод пока нет. Создайте первую и добавьте в неё слова.</p>}
+      <ul className="list" style={{ marginTop: 26 }}>
+        {totals.size > 0 && (
+          <>
+            <MenuItem to="ekzamen" icon="exam" title="Учить перед экзаменом" text="Все слова выбранных колод карточками" />
+            <MenuItem to="vazhnye" icon="star" title={starred > 0 ? `Важные слова: ${starred}` : 'Важные слова'} />
+            <MenuItem to="otlozhennye" icon="pause" title={paused > 0 ? `Отложенные слова: ${paused}` : 'Отложенные слова'} />
+          </>
+        )}
+        <MenuItem to="zabrat" icon="share" title="Забрать колоду" text="По коду или ссылке от другого человека" />
+      </ul>
       {unplaced > 0 && (
         <section className="block">
           <h2>Нужно ваше внимание</h2>
@@ -256,7 +259,8 @@ export function DeckScreen({ id }: { id: string }) {
   const folder = folders.find((f) => f.id === deck.folderId)
 
   const menu = async () => {
-    const what = await ask<'name' | 'move' | 'delete'>(deck.name, null, [
+    const what = await ask<'name' | 'move' | 'share' | 'delete'>(deck.name, null, [
+      ...(words.length > 0 ? [{ label: 'Поделиться', value: 'share' as const }] : []),
       { label: 'Переименовать', value: 'name' },
       { label: 'Перенести в папку', value: 'move' },
       { label: 'Удалить колоду', value: 'delete' },
@@ -265,6 +269,7 @@ export function DeckScreen({ id }: { id: string }) {
       const name = await askName('Переименовать колоду', 'Название колоды', deck.name)
       if (name) await renameDeck(id, name)
     }
+    if (what === 'share') go(`podelitsya/${id}`)
     if (what === 'move') {
       const to = await askFolder(folders, deck.folderId)
       if (to !== null) {

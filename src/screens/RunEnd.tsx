@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { ask } from '../components/dialogs.tsx'
 import { KeyIcon } from '../components/Icon.tsx'
 import { Fact, Link, Screen, WordItem } from '../components/ui.tsx'
@@ -11,6 +11,7 @@ import { showDay, today } from '../rules/day.ts'
 import { plural, wordsCount } from '../rules/names.ts'
 import { score, type Run } from '../rules/run.ts'
 import { go } from '../router.ts'
+import { syncNow } from '../server/live.ts'
 import { cardsUrl, homeState, mistakesUrl, offersAfter, reviewUrl, testUrl, type Nothing, type Offers } from '../study.ts'
 
 /** Тест по колоде: 20 случайных слов или вся колода. */
@@ -103,6 +104,8 @@ export function NothingScreen({ nothing, perDay, onMore }: { nothing: Nothing; p
 
 /** fresh: занятие закончилось прямо сейчас. */
 export function Summary(p: { fresh: boolean; run: Run; title: string; actions: ReactNode; all: Map<string, Word>; settings: Settings; onRestart: () => void }) {
+  // Урок закончен: самое время отправить ответы на сервер
+  useEffect(() => void syncNow(), [])
   if (p.run.id === 'lesson') return <DaySummary {...p} />
   return <QuizSummary {...p} />
 }

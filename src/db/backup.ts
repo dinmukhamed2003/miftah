@@ -1,6 +1,8 @@
 import { db, type Answer, type Day, type Deck, type Folder, type Picture, type Progress, type Sentence, type SettingRow, type Word } from './schema.ts'
 import { saveSetting } from './settings.ts'
 
+type Synced = { id: string; updatedAt: number; deleted: 0 | 1; life?: number }
+
 /** Номер вида копии. При изменении структуры увеличивается, старые копии должны читаться. */
 const FORMAT = 3
 
@@ -36,7 +38,8 @@ function fromBase64(text: string): ArrayBuffer {
 }
 
 export async function makeBackup(): Promise<Backup> {
-  return db.transaction('r', db.tables, async () => ({
+  const tables = db.tables.filter((t) => t.name !== 'outbox' && t.name !== 'sync')
+  return db.transaction('r', tables, async () => ({
     app: 'miftah' as const,
     format: FORMAT,
     createdAt: Date.now(),
@@ -85,20 +88,29 @@ export function readBackup(text: string): Backup {
   return b
 }
 
-/** Заменяет всё содержимое копией. Всё или ничего. */
+/**
+ * Заменяет всё содержимое копией. Всё или ничего.
+ * Записи получают новую «жизнь» (life): на сервере и на других телефонах копия победит всё, что было раньше.
+ * Лишнее не стирается, а отмечается удалённым, иначе сервер прислал бы его обратно.
+ */
 export async function restoreBackup(b: Backup): Promise<void> {
+  const life = Date.now()
   const pictures: Picture[] = b.pictures.map((p) => ({ ...p, data: fromBase64(p.data) }))
-  await db.transaction('rw', db.tables, async () => {
-    for (const table of db.tables) await table.clear()
-    await db.folders.bulkAdd(b.folders)
-    await db.decks.bulkAdd(b.decks)
-    await db.words.bulkAdd(b.words)
-    await db.progress.bulkAdd(b.progress)
-    await db.answers.bulkAdd(b.answers)
-    await db.days.bulkAdd(b.days)
-    await db.sentences.bulkAdd(b.sentences)
-    await db.pictures.bulkAdd(pictures)
-    await db.settings.bulkAdd(b.settings)
+  const kinds = { folders: b.folders, decks: b.decks, words: b.words, progress: b.progress, answers: b.answers, sentences: b.sentences, days: b.days, pictures }
+  const tables = Object.keys(kinds).map((k) => db.table(k))
+  await db.transaction('rw', [...tables, db.runs, db.settings], async () => {
+    await db.runs.clear()
+    for (const [kind, rows] of Object.entries(kinds)) {
+      // День и картинку можно поставить заново и без новой жизни, см. rules/merge.ts
+      const stamp = { updatedAt: life, ...(kind === 'days' || kind === 'pictures' ? {} : { life }) }
+      const table = db.table<Synced>(kind)
+      const keep = new Set(rows.map((r) => r.id))
+      const gone = (await table.toArray()).filter((r) => !keep.has(r.id) && r.deleted === 0)
+      await table.bulkPut(gone.map((r) => ({ ...r, ...(kind === 'pictures' ? { data: new ArrayBuffer(0) } : {}), ...stamp, deleted: 1 as const })))
+      await table.bulkPut(rows.map((r) => ({ ...r, ...stamp })))
+    }
+    await db.settings.clear()
+    await db.settings.bulkAdd(b.settings.map(({ key, value }) => ({ key, value, updatedAt: life })))
     await saveSetting('seeded', true)
     await saveSetting('welcomed', true)
   })

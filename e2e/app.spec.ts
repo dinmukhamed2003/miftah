@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server.ts'
 import { begin, finish, fits, nav, read } from './pupil.ts'
 
 test('карточки перед экзаменом: переворот, подсказка, «Не знаю» возвращает', async ({ page }) => {

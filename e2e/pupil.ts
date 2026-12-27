@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, newPerson, PASSWORD, serverOf, type Page } from './server.ts'
 import { phraseWords } from '../src/rules/phrase.ts'
 
 /** «Ученик»: видит текущее задание так же, как приложение, и нажимает кнопки на экране. */
@@ -109,13 +109,27 @@ export async function finish(page: Page, kind = 'lesson', decide: (s: Seen) => b
 
 // ---------- Общее для всех проверок ----------
 
+export async function signIn(page: Page, email: string, password = PASSWORD): Promise<void> {
+  await page.getByLabel('Почта').fill(email)
+  await page.getByLabel('Пароль', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Войти', exact: true }).click()
+}
+
+/** Первый запуск нового человека: установку пропускаем, входим, оставляем 10 слов в день. */
+export async function enter(page: Page): Promise<string> {
+  const email = await newPerson(serverOf(page.context()))
+  await page.goto('')
+  await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
+  await signIn(page, email)
+  await page.getByRole('button', { name: 'Начать' }).click()
+  return email
+}
+
 export async function begin(page: Page): Promise<string[]> {
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(e.message))
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))
-  await page.goto('')
-  await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
-  await page.getByRole('button', { name: 'Начать' }).click()
+  await enter(page)
   await expect(page.getByRole('link', { name: 'УЧИТЬ' })).toBeVisible()
   return problems
 }

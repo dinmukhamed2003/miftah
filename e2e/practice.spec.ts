@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './server.ts'
 import { phraseWords } from '../src/rules/phrase.ts'
 import { begin, begun, build, current, finish, fits, nav, read, reply } from './pupil.ts'
 

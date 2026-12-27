@@ -93,7 +93,8 @@ export function usePicture(id: string | null): string | null {
   const [url, setUrl] = useState<string | null>(null)
   const picture = useLiveQuery(async () => (id ? ((await db.pictures.get(id)) ?? null) : null), [id])
   useEffect(() => {
-    if (!picture || picture.deleted) {
+    // Пустая картинка: запись с сервера уже пришла, а сам файл ещё качается
+    if (!picture || picture.deleted || picture.data.byteLength === 0) {
       setUrl(null)
       return
     }

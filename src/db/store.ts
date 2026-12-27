@@ -234,6 +234,57 @@ export async function seedTrialDeck(): Promise<void> {
   })
 }
 
+/** Пробная колода, в которой ничего не меняли и не начинали. */
+async function untouchedTrial(): Promise<{ deck: string; words: Word[] } | null> {
+  const same = (w: Word) => TRIAL_WORDS.some((t) => t.ar === w.ar && t.ru === w.ru && t.example === w.example)
+  for (const deck of (await allDecks()).filter((d) => d.name === TRIAL_DECK_NAME)) {
+    const words = await deckWords(deck.id)
+    const progress = await progressOf(words.map((w) => w.id))
+    const clean = words.every((w) => same(w) && !w.starred && !w.paused && !w.hasImage && !progress.get(w.id)?.startedAt && !progress.get(w.id)?.known)
+    if (words.length === TRIAL_WORDS.length && clean) return { deck: deck.id, words }
+  }
+  return null
+}
+
+/** Сколько слов на телефоне накопил сам человек. Нетронутая пробная колода не считается. */
+export async function ownWordsCount(): Promise<number> {
+  return (await allWords()).length - ((await untouchedTrial())?.words.length ?? 0)
+}
+
+/** У аккаунта пробная колода уже есть с другого телефона: вторая такая же не нужна. */
+export async function dropUntouchedTrial(): Promise<void> {
+  await db.transaction('rw', [db.settings, db.decks, ...wordTables], async () => {
+    const trial = await untouchedTrial()
+    if (!trial) return
+    const ids = trial.words.map((w) => w.id)
+    await db.words.bulkDelete(ids)
+    await db.progress.bulkDelete(ids)
+    await db.decks.delete(trial.deck)
+    const { current } = await loadSettings()
+    if (current && 'id' in current && current.id === trial.deck) await db.settings.delete('current')
+  })
+}
+
+// ---------- Колода по коду ----------
+
+export type SharedWord = Pick<Word, 'ar' | 'ru' | 'type' | 'plural' | 'present' | 'masdar' | 'example' | 'exampleRu' | 'place'> & { image: NewPicture | null }
+
+/** Своя копия чужой колоды: прогресс с нуля. */
+export async function addSharedDeck(name: string, list: SharedWord[]): Promise<string> {
+  return db.transaction('rw', [db.settings, db.decks, ...wordTables], async () => {
+    const deckId = await createDeck(name, null)
+    const t = now()
+    const words: Word[] = list.map(({ image, ...w }, i) => ({
+      ...w, id: newId(), deckId, order: i + 1, hasImage: image ? 1 : 0, starred: 0, paused: 0, updatedAt: t, deleted: 0,
+    }))
+    await db.words.bulkAdd(words)
+    await db.progress.bulkAdd(words.map((w) => emptyProgress(w.id)))
+    await db.pictures.bulkAdd(list.flatMap(({ image }, i) => (image ? { id: words[i]!.id, ...image, updatedAt: t, deleted: 0 as const } : [])))
+    await repartition([deckId], (await loadSettings()).newPerDay)
+    return deckId
+  })
+}
+
 // ---------- Загрузка из Excel ----------
 
 export interface ImportJob {

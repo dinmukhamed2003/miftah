@@ -129,9 +129,10 @@ function WordForm({ title, word, startDeck }: { title: string; word: Word | null
       { label: 'Удалить', value: true, kind: 'danger' },
     ])
     if (!yes) return
+    const here = snapshot()
     await deleteWord(word.id)
     toast('Слово удалено')
-    back(`koloda/${word.deckId}`)
+    if (snapshot() === here) back(`koloda/${word.deckId}`)
   }
 
   const pickDeck = async (value: string) => {

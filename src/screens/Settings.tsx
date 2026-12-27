@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { saveBackup } from '../backupFile.ts'
+import { saveExcel } from '../excelFile.ts'
 import { Icon } from '../components/Icon.tsx'
 import { ask, toast } from '../components/dialogs.tsx'
 import { Ar, Link, Screen, Segments } from '../components/ui.tsx'
 import { readBackup, restoreBackup } from '../db/backup.ts'
+import { readAccount } from '../db/base.ts'
 import { saveSetting, type Settings } from '../db/settings.ts'
 import { allWords, setNewPerDay } from '../db/store.ts'
 import { plural, wordsCount } from '../rules/names.ts'
+import { AccountBlock } from './Account.tsx'
 
 const STANDARD = [5, 10, 15, 20]
 
@@ -55,7 +58,7 @@ export function SettingsScreen({ settings: s }: { settings: Settings }) {
             {plural(b.decks.length, 'колода', 'колоды', 'колод')}, {plural(b.folders.length, 'папка', 'папки', 'папок')},{' '}
             {plural(b.pictures.length, 'картинка', 'картинки', 'картинок')}.
           </p>
-          <p>Сейчас в приложении {wordsCount(now)}. Всё это заменится содержимым копии.</p>
+          <p>Сейчас в приложении {wordsCount(now)}. Всё это заменится содержимым копии{readAccount() && ', и на других ваших телефонах тоже'}.</p>
         </>,
         [{ label: 'Заменить копией', value: true, kind: 'danger' }],
       )
@@ -126,7 +129,9 @@ export function SettingsScreen({ settings: s }: { settings: Settings }) {
         <h2>Мои слова</h2>
         <div className="sheet">
           <p>
-            Слова пока хранятся только на этом телефоне. Если удалить значок приложения, они пропадут, поэтому сохраняйте копию.
+            {readAccount()
+              ? 'Слова лежат на этом телефоне и в вашем аккаунте на сервере. Запасных копий у бесплатного сервера нет, поэтому раз в месяц сохраняйте свою.'
+              : 'Слова пока хранятся только на этом телефоне. Если удалить значок приложения, они пропадут, поэтому сохраняйте копию.'}
           </p>
           <p className="muted small" style={{ marginTop: 6 }}>
             {s.lastBackupAt ? `Последняя копия: ${new Date(s.lastBackupAt).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}` : 'Копии ещё не было.'}
@@ -134,6 +139,9 @@ export function SettingsScreen({ settings: s }: { settings: Settings }) {
           <div className="stack" style={{ marginTop: 14 }}>
             <button className="btn main wide" onClick={() => void saveBackup()}>
               Сохранить копию
+            </button>
+            <button className="btn wide" onClick={() => void saveExcel()}>
+              Скачать всё в Excel
             </button>
             <label className="btn wide">
               Восстановить из копии
@@ -151,6 +159,7 @@ export function SettingsScreen({ settings: s }: { settings: Settings }) {
           {error && <p className="error" role="alert" style={{ marginTop: 10 }}>{error}</p>}
         </div>
       </section>
+      <AccountBlock />
       <section className="block">
         <ul className="list">
           <li>

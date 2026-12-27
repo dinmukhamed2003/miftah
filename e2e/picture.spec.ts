@@ -1,9 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server.ts'
+import { enter } from './pupil.ts'
 
 test('картинка сохраняется и видна только после переворота', async ({ page }) => {
-  await page.goto('')
-  await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
-  await page.getByRole('button', { name: 'Начать' }).click()
+  await enter(page)
   await page.goto('#/slovo/novoe')
   await page.getByLabel('Колода').selectOption('+new')
   const dialog = page.getByRole('dialog')

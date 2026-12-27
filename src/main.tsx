@@ -1,12 +1,15 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
-import { seedTrialDeck } from './db/store.ts'
+import { dropForgotten } from './db/base.ts'
+import { db } from './db/schema.ts'
 import './styles/fonts.css'
 import './styles/app.css'
 
 const root = createRoot(document.getElementById('root')!)
 
-seedTrialDeck()
+// Пробная колода появляется после первого входа, см. server/live.ts
+dropForgotten()
+  .then(() => db.open())
   .then(() => {
     // Просим телефон не удалять слова при нехватке места
     void navigator.storage?.persist?.().catch(() => false)

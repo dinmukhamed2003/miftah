@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ask, toast } from '../components/dialogs.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { Ar, Link, Screen } from '../components/ui.tsx'
+import { copyText } from '../copy.ts'
 import { addSentence, allSentences, deleteSentence, offerWord, updateSentence } from '../db/practice.ts'
 import { loadStudy } from '../db/runs.ts'
 import { db, type Sentence, type Word } from '../db/schema.ts'
@@ -121,14 +122,6 @@ function OwnForm({ first, sentence }: { first: Word | null; sentence: Sentence |
   )
 }
 
-/** Вызывать прямо из нажатия: иначе айфон не даст скопировать. */
-function copy(text: string, done: string): void {
-  navigator.clipboard.writeText(text).then(
-    () => toast(done),
-    () => toast('Не удалось скопировать.'),
-  )
-}
-
 export function SentencesScreen() {
   const data = useLiveQuery(async () => {
     const list = await allSentences()
@@ -142,7 +135,7 @@ export function SentencesScreen() {
       backTo="svoyo"
       foot={
         data.length > 0 && (
-          <button className="btn main" onClick={() => copy(data.map((x) => x.s.text).join('\n'), 'Все предложения скопированы')}>
+          <button className="btn main" onClick={() => copyText(data.map((x) => x.s.text).join('\n'), 'Все предложения скопированы')}>
             <Icon name="copy" /> Скопировать все
           </button>
         )
@@ -162,7 +155,7 @@ export function SentencesScreen() {
                 </span>
               )}
             </button>
-            <button className="icon-btn" aria-label="Скопировать предложение" onClick={() => copy(s.text, 'Скопировано')}>
+            <button className="icon-btn" aria-label="Скопировать предложение" onClick={() => copyText(s.text, 'Скопировано')}>
               <Icon name="copy" />
             </button>
           </li>

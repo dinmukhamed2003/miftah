@@ -1,12 +1,17 @@
 import { Dexie, type EntityTable } from 'dexie'
 import type { WordType } from '../rules/columns.ts'
 import type { DayState } from '../rules/day.ts'
+import type { Kind } from '../rules/merge.ts'
 import type { LogKind, Run, RunKind } from '../rules/run.ts'
+import { baseName } from './base.ts'
+import { trackChanges } from './outbox.ts'
 
-/** У каждой записи: дата изменения и отметка об удалении. Они понадобятся для обмена с сервером. */
+/** У каждой записи: дата изменения и отметка об удалении. По ним телефон и сервер решают, чья запись новее. */
 interface Synced {
   updatedAt: number
   deleted: 0 | 1
+  /** Когда запись вернули из копии, см. rules/merge.ts. */
+  life?: number
 }
 
 export interface Folder extends Synced {
@@ -107,6 +112,25 @@ export interface SettingRow {
   key: string
   value: unknown
   updatedAt: number
+  life?: number
+}
+
+/** Что изменилось на телефоне и ещё не дошло до сервера. */
+export interface OutboxRow {
+  /** Ящик и запись: «words|id». */
+  key: string
+  kind: Kind
+  id: string
+  /** Меняется при каждой правке: так видно, не изменили ли запись, пока она отправлялась. */
+  mark: string
+  /** Сервер эту запись не принял. Попробуем снова, когда её изменят. */
+  refused?: 1
+}
+
+/** Заметки обмена: номер последнего полученного изменения, какие картинки ещё скачать. */
+export interface SyncRow {
+  key: string
+  value: unknown
 }
 
 export type MiftahDb = Dexie & {
@@ -120,6 +144,8 @@ export type MiftahDb = Dexie & {
   sentences: EntityTable<Sentence, 'id'>
   runs: EntityTable<RunRow, 'id'>
   settings: EntityTable<SettingRow, 'key'>
+  outbox: EntityTable<OutboxRow, 'key'>
+  sync: EntityTable<SyncRow, 'key'>
 }
 
 /**
@@ -145,7 +171,10 @@ export function openDb(name = 'miftah'): MiftahDb {
     })
   // Этап 3: свои предложения
   db.version(3).stores({ sentences: 'id, wordId' })
+  // Этап 4: обмен с сервером
+  db.version(4).stores({ outbox: 'key', sync: 'key' })
+  trackChanges(db)
   return db
 }
 
-export const db = openDb()
+export const db = openDb(baseName())

@@ -4,6 +4,7 @@ import { autoPlace, findPlaces, tokenize } from '../src/rules/place.ts'
 import { describeParts, splitIntoParts, type PartWord } from '../src/rules/parts.ts'
 import { byName, wordsCount } from '../src/rules/names.ts'
 import { detectColumns, parseType } from '../src/rules/columns.ts'
+import { exportRows } from '../src/rules/exportRows.ts'
 import { planImport, readRows } from '../src/rules/importPlan.ts'
 import { TRIAL_WORDS } from '../src/db/trial.ts'
 
@@ -150,5 +151,29 @@ describe('Excel', () => {
   it('харакаты не меняются', () => {
     const src = 'اِشْتَكَى مِنَ الدُّبِّ'
     expect(readRows([[src, 'x']], ['ar', 'ru'], false)[0]!.ar).toBe(src)
+  })
+})
+
+describe('«Скачать всё в Excel»', () => {
+  const word = (deckId: string, order: number, more = {}) => ({ deckId, order, ar: `كَلِمَةٌ${order}`, ru: 'слово', type: null, plural: '', present: '', masdar: '', example: '', exampleRu: '', ...more })
+  const folders = [{ id: 'f2', name: 'БЯ 2' }, { id: 'f1', name: 'БЯ 1' }]
+  const decks = [{ id: 'd0', name: 'Разное', folderId: null }, { id: 'd10', name: '1/10', folderId: 'f1' }, { id: 'd2', name: '1/2', folderId: 'f1' }]
+  const words = [
+    word('d0', 1),
+    word('d10', 2),
+    word('d10', 1, { type: 'fil', ar: 'كَتَبَ', ru: 'писал, «написал»', present: 'يَكْتُبُ', masdar: 'كِتَابَةٌ', example: 'كَتَبَ الطَّالِبُ', exampleRu: 'Студент написал; <да> & "нет"' }),
+    word('d2', 1, { type: 'ism', plural: 'كُتُبٌ' }),
+    word('d2', 2, { type: 'harf' }),
+  ]
+  const rows = exportRows(folders, decks, words)
+
+  it('порядок как в приложении: папки, колоды, места слов', () =>
+    expect(rows.slice(1).map((r) => `${r[0]}|${r[1]}|${r[2]}`)).toEqual(['БЯ 1|1/2|كَلِمَةٌ1', 'БЯ 1|1/2|كَلِمَةٌ2', 'БЯ 1|1/10|كَتَبَ', 'БЯ 1|1/10|كَلِمَةٌ2', '|Разное|كَلِمَةٌ1']))
+  it('приложение загружает свой же файл без вопросов и потерь', () => {
+    const c = detectColumns(rows)
+    expect(c.unknown).toEqual([])
+    const back = readRows(rows, c.mapping, c.hasHeader)
+    expect(back[2]).toEqual({ line: 4, folder: 'БЯ 1', deck: '1/10', ar: 'كَتَبَ', ru: 'писал, «написал»', type: 'fil', plural: '', present: 'يَكْتُبُ', masdar: 'كِتَابَةٌ', example: 'كَتَبَ الطَّالِبُ', exampleRu: 'Студент написал; <да> & "нет"' })
+    expect(back.map((r) => r.type)).toEqual(['ism', 'harf', 'fil', null, null])
   })
 })

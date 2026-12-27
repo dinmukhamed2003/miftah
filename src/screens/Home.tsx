@@ -8,6 +8,7 @@ import { saveSetting, type Settings } from '../db/settings.ts'
 import { today } from '../rules/day.ts'
 import { plural, wordsCount } from '../rules/names.ts'
 import { go } from '../router.ts'
+import { SyncSign } from './Account.tsx'
 import { HOME_LESSON, homeState, type HomeState } from '../study.ts'
 
 const MONTH = 30 * 24 * 60 * 60 * 1000
@@ -75,6 +76,7 @@ export function HomeScreen({ settings }: { settings: Settings }) {
               <Icon name="gear" />
             </Link>
           </div>
+          <SyncSign />
           <div className="today">
             <h2>Сегодня</h2>
             <p>{!plan ? '\u00A0' : plan.done ? `Выучено: ${wordsCount(plan.learnedToday)}` : `${plan.repeats} повторить · ${plural(plan.fresh, 'новое', 'новых', 'новых')}`}</p>

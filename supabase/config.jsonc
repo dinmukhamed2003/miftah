@@ -1,0 +1,29 @@
+{
+  // Настройки сервера. Здесь только то, что нам важно: остальное остаётся таким, как поставил Supabase.
+  // Посмотреть разницу: supabase config diff. Отправить: supabase config push
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "miftah",
+  "api": {
+    "enabled": true,
+    "schemas": ["public"]
+  },
+  "db": { "major_version": 17 },
+  "auth": {
+    "enabled": true,
+    "site_url": "https://dinmukhamed2003.github.io/miftah/",
+    // Свободной регистрации нет: аккаунты создаёт только функция join по коду приглашения
+    "enable_signup": false,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 8,
+    "email": {
+      "enabled": true,
+      // Писем с подтверждением нет
+      "enable_confirmations": false
+    }
+  },
+  "functions": {
+    // Сюда приходят те, у кого аккаунта ещё нет. Открытый ключ и код приглашения функция проверяет сама
+    "join": { "verify_jwt": false },
+    "account": { "verify_jwt": true }
+  }
+}

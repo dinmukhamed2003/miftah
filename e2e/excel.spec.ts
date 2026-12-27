@@ -1,9 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { connect, expect, test, type Page } from './server.ts'
+import { enter, read } from './pupil.ts'
 
 async function openExcel(page: Page, file: string) {
-  await page.goto('')
-  await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
-  await page.getByRole('button', { name: 'Начать' }).click()
+  await enter(page)
   await page.getByRole('navigation').getByRole('link', { name: 'Добавить' }).click()
   await page.getByRole('link', { name: 'Загрузить из Excel' }).click()
   await page.getByLabel('Выбрать файл').setInputFiles(`e2e/fixtures/${file}`)
@@ -37,4 +36,38 @@ test('Excel без заголовков: человек сам показыва�
   await page.getByLabel(/В какую колоду/).selectOption({ label: 'Пробная колода' })
   await page.getByRole('button', { name: 'Добавить 2 слова' }).click()
   await expect(page.getByText('Добавлено: 2 слова')).toBeVisible()
+})
+
+test('скачать всё в Excel и загрузить обратно: ничего не потерялось', async ({ page, browser, server }) => {
+  await openExcel(page, 'primer.xlsx')
+  await page.getByRole('button', { name: /^Добавить \d/ }).click()
+  await expect(page.getByText(/Добавлено/)).toBeVisible()
+  type Row = Record<string, unknown> & { deleted: number; ar: string }
+  const words = async (at = page) => {
+    const decks = new Map((await read<{ id: string; name: string; deleted: number }>(at, 'decks')).map((d) => [d.id, d.name]))
+    return (await read<Row>(at, 'words'))
+      .filter((w) => !w.deleted)
+      .map((w) => JSON.stringify([decks.get(w.deckId as string), w.order, w.ar, w.ru, w.type, w.plural, w.present, w.masdar, w.example, w.exampleRu]))
+      .sort()
+  }
+  const before = await words()
+  // «Поделиться» в проверке нет: файл скачивается
+  await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
+  await page.goto('#/nastroyki')
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Скачать всё в Excel' }).click()])
+  expect(file.suggestedFilename()).toMatch(/^miftah-slova-\d{4}-\d\d-\d\d\.xlsx$/)
+  const path = `test-results/vygruzka-${test.info().project.name}.xlsx`
+  await file.saveAs(path)
+
+  // Другой человек на другом телефоне: пробная колода у него своя, поэтому её слова пропустятся как повторы
+  const context = await browser.newContext(test.info().project.use as object)
+  await connect(context, server)
+  const other = await context.newPage()
+  await enter(other)
+  await other.goto('#/excel')
+  await other.getByLabel('Выбрать файл').setInputFiles(path)
+  await other.getByRole('button', { name: /^Добавить \d/ }).click()
+  await expect(other.getByText(/Добавлено/)).toBeVisible()
+  expect(await words(other)).toEqual(before)
+  await context.close()
 })

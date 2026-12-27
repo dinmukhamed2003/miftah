@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './server.ts'
 import { begin, begun, current, finish, fits, nav, read, reply } from './pupil.ts'
 
 interface Mark { id: string; step: number; due: string | null; errors: number; streak: number; startedAt: number | null }

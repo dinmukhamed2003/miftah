@@ -83,7 +83,8 @@ export async function closeDays(day: string): Promise<void> {
     const marks = study.words.flatMap((w) => study.progress.get(w.id) ?? [])
     const dues = marks.flatMap((p) => p.due ?? []).sort()
     const free = freeDays(last, day, marks.some(isFresh), dues[0] ?? null)
-    await db.days.bulkPut(free.map((id) => ({ id, state: 'free' as const, updatedAt: Date.now(), deleted: 0 as const })))
+    // Дата нарочно старая: если в этот день занимались на другом телефоне, победит та запись
+    await db.days.bulkPut(free.map((id) => ({ id, state: 'free' as const, updatedAt: 1, deleted: 0 as const })))
   })
 }
 
