@@ -1,8 +1,8 @@
-import { db, type Answer, type Day, type Deck, type Folder, type Picture, type Progress, type SettingRow, type Word } from './schema.ts'
+import { db, type Answer, type Day, type Deck, type Folder, type Picture, type Progress, type Sentence, type SettingRow, type Word } from './schema.ts'
 import { saveSetting } from './settings.ts'
 
 /** Номер вида копии. При изменении структуры увеличивается, старые копии должны читаться. */
-const FORMAT = 2
+const FORMAT = 3
 
 export interface Backup {
   app: 'miftah'
@@ -14,6 +14,7 @@ export interface Backup {
   progress: Progress[]
   answers: Answer[]
   days: Day[]
+  sentences: Sentence[]
   pictures: (Omit<Picture, 'data'> & { data: string })[]
   settings: SettingRow[]
 }
@@ -45,6 +46,7 @@ export async function makeBackup(): Promise<Backup> {
     progress: live(await db.progress.toArray()),
     answers: live(await db.answers.toArray()),
     days: live(await db.days.toArray()),
+    sentences: live(await db.sentences.toArray()),
     pictures: live(await db.pictures.toArray()).map((p) => ({ ...p, data: toBase64(p.data) })),
     settings: await db.settings.toArray(),
   }))
@@ -69,7 +71,9 @@ export function readBackup(text: string): Backup {
     b.answers = []
     b.days = []
   }
-  const lists = [b.answers, b.days, b.folders, b.decks, b.words, b.progress, b.pictures, b.settings]
+  // До этапа 3 своих предложений не было
+  if (b.format < 3) b.sentences = []
+  const lists = [b.answers, b.days, b.sentences, b.folders, b.decks, b.words, b.progress, b.pictures, b.settings]
   if (!lists.every(Array.isArray)) throw new Error('Копия повреждена: в ней не хватает данных.')
   const decks = new Set(b.decks.map((d) => d.id))
   const good =
@@ -92,6 +96,7 @@ export async function restoreBackup(b: Backup): Promise<void> {
     await db.progress.bulkAdd(b.progress)
     await db.answers.bulkAdd(b.answers)
     await db.days.bulkAdd(b.days)
+    await db.sentences.bulkAdd(b.sentences)
     await db.pictures.bulkAdd(pictures)
     await db.settings.bulkAdd(b.settings)
     await saveSetting('seeded', true)

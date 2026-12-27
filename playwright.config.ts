@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 30_000,
+  // Полный урок это полсотни нажатий, на загруженном компьютере выходит долго
+  timeout: 60_000,
   fullyParallel: true,
   workers: 3,
   use: { baseURL: 'http://localhost:4173/miftah/', locale: 'ru-RU', serviceWorkers: 'block' },

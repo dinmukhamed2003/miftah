@@ -6,7 +6,7 @@ import { Bar, Link } from '../components/ui.tsx'
 import { addExtra } from '../db/runs.ts'
 import { saveSetting, type Settings } from '../db/settings.ts'
 import { today } from '../rules/day.ts'
-import { wordsCount } from '../rules/names.ts'
+import { plural, wordsCount } from '../rules/names.ts'
 import { go } from '../router.ts'
 import { HOME_LESSON, homeState, type HomeState } from '../study.ts'
 
@@ -77,9 +77,14 @@ export function HomeScreen({ settings }: { settings: Settings }) {
           </div>
           <div className="today">
             <h2>Сегодня</h2>
-            <p>{!plan ? '\u00A0' : plan.done ? `Выучено: ${wordsCount(plan.learnedToday)}` : `${plan.repeats} повторить · ${plan.fresh} новых`}</p>
+            <p>{!plan ? '\u00A0' : plan.done ? `Выучено: ${wordsCount(plan.learnedToday)}` : `${plan.repeats} повторить · ${plural(plan.fresh, 'новое', 'новых', 'новых')}`}</p>
           </div>
           {data && <Learn state={data} />}
+          {!!data?.streak && (
+            <p className="fire">
+              <span aria-hidden="true">🔥</span> {plural(data.streak, 'день', 'дня', 'дней')} подряд
+            </p>
+          )}
         </div>
         <div style={{ padding: '22px var(--side) 28px' }}>
           {plan?.overload && (
@@ -99,6 +104,17 @@ export function HomeScreen({ settings }: { settings: Settings }) {
                 <Bar value={goal.view.started} total={goal.view.words.length} />
               </Link>
             </section>
+          )}
+          {!!data?.hard && (
+            <ul className="list block">
+              <li>
+                <Link to="trudnye" className="item">
+                  <Icon name="alert" />
+                  <span className="t">Трудные слова: {data.hard}</span>
+                  <Icon name="go" className="go" />
+                </Link>
+              </li>
+            </ul>
           )}
           {needBackup && (
             <section className="block note">

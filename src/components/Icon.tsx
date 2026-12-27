@@ -18,6 +18,12 @@ const PATHS = {
   undo: <path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9" />,
   test: <path d="M5 4h14v17H5zM9 2.500h6v3H9zM8.500 13.500l2.500 2.500 4.500-5" />,
   exam: <path d="M3 7h12v13H3zM7 7V3.500h14V16h-6" />,
+  pause: <path d="M8.500 5v14M15.500 5v14" />,
+  timer: <path d="M12 7a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 11v3.500l2.500 1.500M10 3h4" />,
+  blocks: <path d="M3 6h8v5.500H3zM14 6h7v5.500h-7zM6.500 14.500h11V20h-11z" />,
+  retry: <path d="M19 12a7 7 0 1 1-2.300-5.200M17.500 3v4.500H13" />,
+  alert: <path d="M12 4 3 20h18zM12 10v4.500M12 17.300h.01" />,
+  copy: <path d="M9 9h11v11H9zM5.500 15H4V4h11v1.500" />,
   play: <path d="M8 5.5v13l10-6.5z" />,
   folder: <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.500A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.500h-15A1.5 1.5 0 0 1 3 18z" />,
   table: <path d="M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14" />,
@@ -35,7 +41,7 @@ export const Icon = ({ name, className = '' }: { name: IconName; className?: str
   </svg>
 )
 
-/** Ключ со значка приложения. Отверстие закрашено цветом кнопки. */
+/** Ключ со значка приложения. Отверстие закрашено цветом того, на чём он лежит. */
 export const KeyIcon = () => (
   <svg className="key" viewBox="0 0 100 100" aria-hidden="true">
     <g transform="rotate(45 50 50)">
@@ -44,7 +50,7 @@ export const KeyIcon = () => (
       <rect x="45.5" y="36" width="9" height="54.5" rx="2" />
       <rect x="52" y="68" width="16" height="8.5" rx="1.5" />
       <rect x="52" y="82" width="12" height="8.5" rx="1.5" />
-      <circle cx="50" cy="22.5" r="8.2" fill="var(--gold)" />
+      <circle cx="50" cy="22.5" r="8.2" fill="var(--key-hole, var(--gold))" />
     </g>
   </svg>
 )

@@ -20,6 +20,8 @@ export interface Settings {
   lastDeckId: string | null
   /** «Ещё 5 слов»: сколько новых добавлено сверх нормы в этот день. */
   extra: { day: string; count: number } | null
+  /** Личный рекорд спринта в каждом направлении. */
+  records: Record<Direction, number>
   welcomed: boolean
   seeded: boolean
   firstUseAt: number
@@ -36,6 +38,7 @@ export const DEFAULTS: Settings = {
   current: null,
   lastDeckId: null,
   extra: null,
+  records: { 'ar-ru': 0, 'ru-ar': 0 },
   welcomed: false,
   seeded: false,
   firstUseAt: 0,

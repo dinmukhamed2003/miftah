@@ -4,7 +4,7 @@ import { pairGroups } from '../rules/quiz.ts'
 import { applyChange, step, type Context, type Move, type Run, type RunKind } from '../rules/run.ts'
 import { db, type Answer, type Progress, type Word } from './schema.ts'
 import { loadSettings, saveSetting, type Settings } from './settings.ts'
-import { allWords, progressOf } from './store.ts'
+import { allWords, progressOf, setPaused } from './store.ts'
 
 /** Всё, что можно учить: без удалённых и отложенных. */
 export interface Study {
@@ -101,6 +101,16 @@ export const saveRun = (run: Run) => db.runs.put({ id: run.id, run, undo: null, 
 
 const markOf = ({ step, due, startedAt, errors, streak, known }: Progress): Mark => ({ step, due, startedAt, errors, streak, known })
 
+/** Урок закончен и план дня выполнен: день засчитан. */
+async function closeIfDone(run: Run, at: number): Promise<boolean> {
+  if (run.id !== 'lesson' || !run.finished) return false
+  const today = await db.days.get(run.day)
+  if (today?.state === 'done' && !today.deleted) return false
+  if (!(await dayPlan(run.day, await loadSettings(), await loadStudy())).done) return false
+  await db.days.put({ id: run.day, state: 'done', updatedAt: at, deleted: 0 })
+  return true
+}
+
 /**
  * Ответ: меняет слово, пишет в журнал и сразу сохраняет место в занятии. Всё или ничего.
  * k: номер задания, на которое отвечали. Второе нажатие по тому же заданию ничего не делает.
@@ -117,7 +127,8 @@ export async function answer(kind: RunKind, k: number, move: Move): Promise<Run 
     const at = Date.now()
 
     if (move.a === 'drop') {
-      await db.runs.put({ ...row, run, updatedAt: at })
+      const closed = await closeIfDone(run, at)
+      await db.runs.put({ ...row, run, undo: row.undo && { ...row.undo, dayClosed: row.undo.dayClosed || closed }, updatedAt: at })
       return run
     }
     const old = [...(await progressOf(changes.map((c) => c.id))).values()]
@@ -129,16 +140,18 @@ export async function answer(kind: RunKind, k: number, move: Move): Promise<Run 
     )
     await db.answers.bulkAdd(log)
 
-    let dayClosed = false
-    if (kind === 'lesson' && run.finished && (await db.days.get(run.day))?.state !== 'done') {
-      const plan = await dayPlan(run.day, await loadSettings(), await loadStudy())
-      if (plan.done) {
-        await db.days.put({ id: run.day, state: 'done', updatedAt: at, deleted: 0 })
-        dayClosed = true
-      }
-    }
+    const dayClosed = await closeIfDone(run, at)
     await db.runs.put({ ...row, run, undo: { run: before, progress: old, answers: log.map((a) => a.id), dayClosed }, updatedAt: at })
     return run
+  })
+}
+
+/** ⏸ Откладывает слово и сразу убирает его из занятия. next: какое новое слово взять вместо него на «Знакомстве». */
+export async function pauseIn(kind: RunKind, id: string, next: string | null): Promise<Run | null> {
+  return db.transaction('rw', runTables, async () => {
+    await setPaused(id, 1)
+    const first = (await db.runs.get(kind))?.run.tasks[0]
+    return first ? answer(kind, first.k, { a: 'drop', id, next }) : null
   })
 }
 

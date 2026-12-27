@@ -76,10 +76,18 @@ export const PlacePicker = ({ example, place, onPick }: { example: string; place
   </div>
 )
 
-export const Bar = ({ value, total }: { value: number; total: number }) => (
-  <span className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={value} aria-label="Начато слов">
+export const Bar = ({ value, total, label = 'Начато слов' }: { value: number; total: number; label?: string }) => (
+  <span className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={value} aria-label={label}>
     <i style={{ width: `${total ? (value / total) * 100 : 0}%` }} />
   </span>
+)
+
+/** Число и подпись под ним. */
+export const Fact = ({ n, children }: { n: ReactNode; children: ReactNode }) => (
+  <div>
+    <dt>{children}</dt>
+    <dd>{n}</dd>
+  </div>
 )
 
 export function Segments<T extends string | number>(p: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {

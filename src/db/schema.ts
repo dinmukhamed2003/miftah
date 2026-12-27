@@ -84,6 +84,14 @@ export interface Day extends Synced {
   state: DayState
 }
 
+/** «Своё предложение». Приложение его не проверяет. */
+export interface Sentence extends Synced {
+  id: string
+  wordId: string
+  text: string
+  createdAt: number
+}
+
 /** Незаконченное или только что законченное занятие. По одному каждого вида, только на этом телефоне. */
 export interface RunRow {
   id: RunKind
@@ -109,6 +117,7 @@ export type MiftahDb = Dexie & {
   progress: EntityTable<Progress, 'id'>
   answers: EntityTable<Answer, 'id'>
   days: EntityTable<Day, 'id'>
+  sentences: EntityTable<Sentence, 'id'>
   runs: EntityTable<RunRow, 'id'>
   settings: EntityTable<SettingRow, 'key'>
 }
@@ -134,6 +143,8 @@ export function openDb(name = 'miftah'): MiftahDb {
       await tx.table('progress').toCollection().modify({ known: 0 })
       await tx.table('decks').toCollection().modify({ reviewed: [], tested: 0 })
     })
+  // Этап 3: свои предложения
+  db.version(3).stores({ sentences: 'id, wordId' })
   return db
 }
 

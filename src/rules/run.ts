@@ -3,18 +3,18 @@ import type { Random } from './quiz.ts'
 import { shuffled } from './quiz.ts'
 
 /**
- * Ход занятия: урок, тест, общее повторение, экзамен.
+ * Ход занятия: урок, тест, общее повторение, экзамен, практика.
  * Чистые правила: состояние + ответ → новое состояние и что изменить у слов.
  * Состояние целиком хранится в базе, поэтому прерванный урок продолжается с того же места.
  */
 
-/** mistakes: «Повторить ошибки» после теста. */
-export type RunKind = 'lesson' | 'test' | 'review' | 'exam' | 'mistakes'
+/** mistakes: «Повторить ошибки» после теста; today: «Ошибки дня»; hard: «Повторить трудные»; phrase: «Переведи предложение». */
+export type RunKind = 'lesson' | 'test' | 'review' | 'exam' | 'mistakes' | 'today' | 'hard' | 'phrase'
 export type Role = 'repeat' | 'again' | 'drill' | 'recall' | 'quiz' | 'exam'
 export type Direction = 'ar-ru' | 'ru-ar'
 
 type Question =
-  | { t: 'gap' | 'write' | 'card'; id: string; role: Role; check?: boolean }
+  | { t: 'gap' | 'write' | 'card' | 'build'; id: string; role: Role; check?: boolean }
   | { t: 'choice'; id: string; role: Role; dir: Direction; check?: boolean }
 type Draft =
   | Question
@@ -55,10 +55,10 @@ export type Move =
   | { a: 'known'; next: string | null }
   | { a: 'answer'; ok: boolean }
   | { a: 'pair'; id: string; ok: boolean }
-  /** Слово удалили или отложили во время занятия. */
-  | { a: 'drop'; id: string }
+  /** Слово удалили или отложили во время занятия. next: новое слово вместо отложенного на «Знакомстве». */
+  | { a: 'drop'; id: string; next?: string | null }
 
-export type LogKind = 'repeat' | 'again' | 'drill' | 'new' | 'known' | 'test' | 'review' | 'exam'
+export type LogKind = 'repeat' | 'again' | 'drill' | 'new' | 'known' | 'test' | 'review' | 'exam' | 'today' | 'hard' | 'phrase' | 'sprint'
 
 export interface Change {
   id: string
@@ -112,9 +112,21 @@ export function startLesson(s: Omit<Start, 'id'>, repeats: Repeat[], fresh: stri
   return create({ ...s, id: 'lesson' }, drafts, { learn: fresh }, ctx)
 }
 
+/** По кругу, пока на каждое слово не ответят верно. */
+export const startLoop = (s: Start, list: { id: string; t: 'card' | 'choice' | 'gap' | 'write' }[], ctx: Context): Run =>
+  create(
+    s,
+    list.map(({ id, t }): Draft => (t === 'choice' ? { t, id, role: 'exam', dir: 'ar-ru' } : { t, id, role: 'exam' })),
+    { words: list.map((w) => w.id) },
+    ctx,
+  )
+
 /** Карточки по кругу, пока все слова не отмечены «Знаю». */
-export const startCards = (s: Start, ids: string[], ctx: Context): Run =>
-  create(s, ids.map((id) => ({ t: 'card', id, role: 'exam' })), { words: ids }, ctx)
+export const startCards = (s: Start, ids: string[], ctx: Context): Run => startLoop(s, ids.map((id) => ({ id, t: 'card' })), ctx)
+
+/** «Переведи предложение»: каждое по одному разу. */
+export const startPhrases = (s: Start, ids: string[], ctx: Context): Run =>
+  create(s, ids.map((id) => ({ t: 'build', id, role: 'quiz' })), { words: ids }, ctx)
 
 /** Тест и общее повторение: вопросы вперемешку из четырёх упражнений, каждое слово один раз. */
 export function startQuiz(s: Start, words: { id: string; canGap: boolean }[], ctx: Context): Run {
@@ -175,10 +187,16 @@ export function step(run: Run, move: Move, ctx: Context): { run: Run; changes: C
 
   if (move.a === 'drop') {
     const gone = (id: string) => id !== move.id
+    const next = task.t === 'meet' && task.id === move.id ? move.next : null
+    const swap = (ids: string[]) => ids.flatMap((id) => (gone(id) ? [id] : next ? [next] : []))
     const tasks = run.tasks.flatMap((t): Task[] =>
-      'ids' in t ? [{ ...t, ids: t.ids.filter(gone) }] : 'id' in t && t.id === move.id ? [] : [t],
+      'ids' in t ? [{ ...t, ids: swap(t.ids) }] : 'id' in t && t.id === move.id ? [] : [t],
     )
-    return { run: settle({ ...run, tasks, learn: run.learn.filter(gone), words: run.words.filter(gone), wrong: run.wrong.filter(gone) }, ctx), changes: [] }
+    if (next) tasks.unshift({ t: 'meet', id: next, k: run.nextK })
+    return {
+      run: settle({ ...run, tasks, nextK: run.nextK + 1, learn: swap(run.learn), words: run.words.filter(gone), wrong: run.wrong.filter(gone) }, ctx),
+      changes: [],
+    }
   }
 
   if (task.t === 'meet') {

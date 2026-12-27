@@ -1,4 +1,5 @@
-import { contextOf, dayPlan, loadStudy, saveRun, type DayPlan, type Study } from './db/runs.ts'
+import { hardWords, startedWords, todayMistakes } from './db/practice.ts'
+import { contextOf, currentStreak, dayPlan, loadStudy, saveRun, type DayPlan, type Study } from './db/runs.ts'
 import { db, type Deck, type Folder, type Progress, type Word } from './db/schema.ts'
 import { loadSettings, saveSetting, type Settings, type Target } from './db/settings.ts'
 import { allDecks, deckWords, getAlive, progressOf } from './db/store.ts'
@@ -6,8 +7,9 @@ import { today } from './rules/day.ts'
 import { isFresh, repeatExercise } from './rules/ladder.ts'
 import { byName } from './rules/names.ts'
 import { describeParts, type PartInfo } from './rules/parts.ts'
+import { canBuild } from './rules/phrase.ts'
 import { shuffled } from './rules/quiz.ts'
-import { startCards, startLesson, startQuiz, type Run, type RunKind } from './rules/run.ts'
+import { startCards, startLesson, startLoop, startPhrases, startQuiz, type Run, type RunKind } from './rules/run.ts'
 
 export interface DeckView {
   deck: Deck
@@ -21,9 +23,10 @@ export async function viewDeck(deck: Deck): Promise<DeckView> {
   const words = await deckWords(deck.id)
   const progress = await progressOf(words.map((w) => w.id))
   const parts = describeParts(
-    words.map((w) => ({ id: w.id, part: progress.get(w.id)?.part ?? null, started: isStarted(progress.get(w.id)) })),
+    // Отложенное слово не мешает части считаться пройденной
+    words.map((w) => ({ id: w.id, part: progress.get(w.id)?.part ?? null, started: w.paused === 1 || isStarted(progress.get(w.id)) })),
   )
-  return { deck, words, progress, parts, started: parts.reduce((n, p) => n + p.started, 0) }
+  return { deck, words, progress, parts, started: words.filter((w) => isStarted(progress.get(w.id))).length }
 }
 
 export const isStarted = (p: Progress | undefined) => (p?.startedAt ?? null) !== null
@@ -47,7 +50,7 @@ export async function currentGoal(s: Settings): Promise<Goal | null> {
     if (folder) {
       const decks = byName((await allDecks()).filter((d) => d.folderId === folder.id))
       const views = (await Promise.all(decks.map(viewDeck))).filter((v) => v.words.length > 0)
-      const view = views.find((v) => v.started < v.words.length) ?? views[0]
+      const view = views.find((v) => v.parts.some((p) => p.state !== 'done')) ?? views[0]
       if (view) return { target: t, folder, view, part: activePart(view.parts) }
     }
   } else if (t) {
@@ -69,25 +72,36 @@ export async function currentGoal(s: Settings): Promise<Goal | null> {
 
 // ---------- Адреса ----------
 
-const targetQuery = (t: Target) => `${t.kind === 'folder' ? 'papka' : 'koloda'}=${t.id}${t.kind === 'part' ? `&chast=${t.part}` : ''}`
+/** Откуда брать слова. «Важные» не запоминаются как последнее выбранное. */
+export type Source = Target | { kind: 'starred' }
+
+const targetQuery = (t: Source) => t.kind === 'starred' ? 'vazhnye=1' : `${t.kind === 'folder' ? 'papka' : 'koloda'}=${t.id}${t.kind === 'part' ? `&chast=${t.part}` : ''}`
 
 /** Урок с Главной: повторение из всех колод. */
 export const HOME_LESSON = 'urok'
-export const lessonUrl = (t: Target) => `urok?${targetQuery(t)}`
+export const lessonUrl = (t: Source) => `urok?${targetQuery(t)}`
 export const testUrl = (deckId: string, all: boolean) => `test?koloda=${deckId}&skolko=${all ? 'vse' : 20}`
 export const reviewUrl = (deckId: string, triple: number) => `povtorenie?koloda=${deckId}&troyka=${triple}`
-export const cardsUrl = (t: Target) => `ekzamen?${targetQuery(t)}`
+export const cardsUrl = (t: Source) => `ekzamen?${targetQuery(t)}`
 export const examUrl = (deckIds: string[]) => `ekzamen?kolody=${deckIds.join(',')}`
 export const mistakesUrl = (from: 'test' | 'review') => `oshibki?iz=${from}`
 
-const KINDS: Record<string, RunKind> = { urok: 'lesson', test: 'test', povtorenie: 'review', ekzamen: 'exam', oshibki: 'mistakes' }
+export const TODAY_RUN = 'ispravit'
+export const HARD_RUN = 'povtorit-trudnye'
+export const PHRASE_RUN = 'perevedi'
+
+const KINDS: Record<string, RunKind> = {
+  urok: 'lesson', test: 'test', povtorenie: 'review', ekzamen: 'exam', oshibki: 'mistakes',
+  [TODAY_RUN]: 'today', [HARD_RUN]: 'hard', [PHRASE_RUN]: 'phrase',
+}
 const parse = (address: string) => {
   const [path = '', query = ''] = address.split('?')
   return { kind: KINDS[path], query: new URLSearchParams(query) }
 }
 export const kindOf = (address: string): RunKind | undefined => parse(address).kind
 
-function targetOf(q: URLSearchParams): Target | null {
+function targetOf(q: URLSearchParams): Source | null {
+  if (q.has('vazhnye')) return { kind: 'starred' }
   const folder = q.get('papka')
   if (folder) return { kind: 'folder', id: folder }
   const id = q.get('koloda')
@@ -99,9 +113,10 @@ function targetOf(q: URLSearchParams): Target | null {
 // ---------- Слова источника ----------
 
 /** Слова папки, колоды или части в том порядке, в каком их учат. */
-async function wordsOf(t: Target, study: Study, mix = false): Promise<{ title: string; words: Word[] } | null> {
+async function wordsOf(t: Source, study: Study, mix = false): Promise<{ title: string; words: Word[] } | null> {
   const partOf = (w: Word) => study.progress.get(w.id)?.part ?? 1
   const inDeck = (deckId: string) => study.words.filter((w) => w.deckId === deckId).sort((a, b) => partOf(a) - partOf(b) || a.order - b.order)
+  if (t.kind === 'starred') return { title: 'Важные слова', words: byName(await allDecks()).flatMap((d) => inDeck(d.id)).filter((w) => w.starred === 1) }
   if (t.kind === 'folder') {
     const folder = await getAlive('folder', t.id)
     if (!folder) return null
@@ -126,7 +141,7 @@ const freshOf = (words: Word[], study: Study) => {
 }
 
 /** target null: урок с Главной. Повторение тогда из всех колод, новые из выбранного последним. */
-async function lessonWords(target: Target | null, s: Settings, study: Study) {
+async function lessonWords(target: Source | null, s: Settings, study: Study) {
   if (target) {
     const found = await wordsOf(target, study, s.folderOrder === 'mix')
     return found && { title: found.title, scope: new Set(found.words.map((w) => w.id)), fresh: freshOf(found.words, study), total: found.words.length }
@@ -145,6 +160,9 @@ export interface HomeState {
   open: Run | null
   /** Сколько новых есть там, где учимся сейчас. */
   freshHere: number
+  streak: number
+  /** Сколько трудных слов. */
+  hard: number
 }
 
 export async function homeState(s: Settings): Promise<HomeState> {
@@ -156,6 +174,8 @@ export async function homeState(s: Settings): Promise<HomeState> {
     goal: await currentGoal(s),
     open: row && !row.run.finished && row.run.day === day ? row.run : null,
     freshHere: (await lessonWords(null, s, study))?.fresh.length ?? 0,
+    streak: await currentStreak(day),
+    hard: hardWords(study).length,
   }
 }
 
@@ -173,9 +193,11 @@ export type Nothing =
   | { why: 'lost' | 'empty' }
   /** Норма новых на сегодня выполнена, повторять нечего. */
   | { why: 'enough' }
-  | { why: 'overload' }
+  | { why: 'overload'; target: Source | null }
+  /** Практике нечего показать. */
+  | { why: 'none'; title: string; text: string }
   /** Всё начато. next: ближайший день повторения. */
-  | { why: 'waiting'; next: string | null; target: Target | null }
+  | { why: 'waiting'; next: string | null; target: Source | null }
 
 export async function startRun(address: string): Promise<{ run: Run } | { nothing: Nothing }> {
   const { kind, query } = parse(address)
@@ -195,12 +217,12 @@ export async function startRun(address: string): Promise<{ run: Run } | { nothin
     const found = await lessonWords(target, s, study)
     if (!found) return lost
     if (found.total === 0) return empty
-    if (target) await saveSetting('current', target)
+    if (target && target.kind !== 'starred') await saveSetting('current', target)
     const plan = await dayPlan(day, s, study)
     const repeats = plan.due.filter((id) => !found.scope || found.scope.has(id)).slice(0, plan.repeats)
     const fresh = found.fresh.slice(0, plan.fresh).map((w) => w.id)
     if (repeats.length + fresh.length === 0) {
-      if (plan.overload) return { nothing: { why: 'overload' } }
+      if (plan.overload) return { nothing: { why: 'overload', target } }
       if (found.fresh.length > 0) return { nothing: { why: 'enough' } }
       const dues = study.words.flatMap((w) => ((!found.scope || found.scope.has(w.id)) && study.progress.get(w.id)?.due) || []).sort()
       return { nothing: { why: 'waiting', next: dues[0] ?? null, target } }
@@ -243,6 +265,36 @@ export async function startRun(address: string): Promise<{ run: Run } | { nothin
     return words.length === 0 ? empty : cards('mistakes', 'Повторить ошибки', words)
   }
 
+  const start = (id: RunKind, title: string) => ({ id, key: address, day, address, title })
+  const none = (title: string, text: string) => ({ nothing: { why: 'none' as const, title, text } })
+  /** Упражнение по ступени слова, пока не ответят верно. */
+  const loop = (id: RunKind, title: string, words: Word[]) =>
+    save(
+      startLoop(
+        start(id, title),
+        shuffled(words).map((w) => {
+          const p = study.progress.get(w.id)!
+          return { id: w.id, t: isFresh(p) ? 'choice' : repeatExercise(p) }
+        }),
+        ctx,
+      ),
+    )
+
+  if (kind === 'today') {
+    const words = (await todayMistakes(day, study)).filter((m) => !m.fixed).map((m) => m.word)
+    return words.length === 0 ? none('Ошибки дня', 'Исправлять сейчас нечего.') : loop('today', 'Ошибки дня', words)
+  }
+  if (kind === 'hard') {
+    const words = hardWords(study).map((h) => h.word)
+    return words.length === 0 ? none('Трудные слова', 'Трудных слов сейчас нет.') : loop('hard', 'Трудные слова', words)
+  }
+  if (kind === 'phrase') {
+    const words = shuffled(startedWords(study).filter(canBuild)).slice(0, 10)
+    return words.length === 0
+      ? none('Переведи предложение', 'Пока нет подходящих предложений. Нужны начатые слова, у которых есть пример с переводом, и в примере не меньше трёх слов.')
+      : save(startPhrases(start('phrase', 'Переведи предложение'), words.map((w) => w.id), ctx))
+  }
+
   const target = targetOf(query)
   if (target) {
     const found = await wordsOf(target, study)
@@ -267,6 +319,7 @@ export interface Offers {
 export function offersOf(v: DeckView): Offers {
   const passed = (p: PartInfo) =>
     v.words.every((w) => {
+      if (w.paused) return true
       const m = v.progress.get(w.id)
       return (m?.part ?? 1) !== p.number || (m !== undefined && !isFresh(m))
     })

@@ -1,6 +1,7 @@
 import { cleanText } from '../rules/arabic.ts'
 import type { DuplicateChoice, ImportRow } from '../rules/importPlan.ts'
 import { bareKey, sameWithHarakat } from '../rules/arabic.ts'
+import { today } from '../rules/day.ts'
 import { autoPlace } from '../rules/place.ts'
 import { splitIntoParts } from '../rules/parts.ts'
 import { db, type Deck, type Folder, type Progress, type Word } from './schema.ts'
@@ -186,6 +187,15 @@ export async function updateWord(id: string, draft: WordDraft, picture?: NewPict
 
 export const setStar = (id: string, starred: 0 | 1) => db.words.update(id, { starred, updatedAt: now() })
 export const setPlace = (id: string, place: number | null) => db.words.update(id, { place, updatedAt: now() })
+
+/** ⏸ Отложенное слово нигде не появляется. После возврата начатое слово назначается на сегодня. */
+export async function setPaused(id: string, paused: 0 | 1): Promise<void> {
+  await db.transaction('rw', [db.words, db.progress], async () => {
+    await db.words.update(id, { paused, updatedAt: now() })
+    const p = await db.progress.get(id)
+    if (!paused && p && (p.step > 0 || p.known)) await db.progress.update(id, { due: today(), updatedAt: now() })
+  })
+}
 
 export async function deleteWord(id: string): Promise<void> {
   await db.transaction('rw', [db.settings, ...wordTables], async () => {

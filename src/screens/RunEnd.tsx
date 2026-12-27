@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ReactNode } from 'react'
 import { ask } from '../components/dialogs.tsx'
-import { Link, Screen, WordItem } from '../components/ui.tsx'
+import { KeyIcon } from '../components/Icon.tsx'
+import { Fact, Link, Screen, WordItem } from '../components/ui.tsx'
 import { addExtra, currentStreak } from '../db/runs.ts'
 import type { Word } from '../db/schema.ts'
 import type { Settings } from '../db/settings.ts'
@@ -57,10 +58,10 @@ const HomeButton = () => (
 )
 
 export function NothingScreen({ nothing, perDay, onMore }: { nothing: Nothing; perDay: number; onMore: () => void }) {
-  const target = nothing.why === 'waiting' ? nothing.target : null
+  const target = nothing.why === 'waiting' || nothing.why === 'overload' ? nothing.target : null
   return (
     <Screen
-      title={nothing.why === 'lost' ? 'Не найдено' : 'Урок'}
+      title={nothing.why === 'lost' ? 'Не найдено' : nothing.why === 'none' ? nothing.title : 'Урок'}
       backTo=""
       foot={
         <>
@@ -85,6 +86,7 @@ export function NothingScreen({ nothing, perDay, onMore }: { nothing: Nothing; p
     >
       <div className="empty">
         {nothing.why === 'lost' && <p>Этого здесь уже нет: возможно, колоду или папку удалили.</p>}
+        {nothing.why === 'none' && <p>{nothing.text}</p>}
         {nothing.why === 'empty' && <p>Здесь пока нет слов.</p>}
         {nothing.why === 'enough' && <p>На сегодня новых слов достаточно: {wordsCount(perDay)}. Повторять здесь пока нечего.</p>}
         {nothing.why === 'overload' && <p>Сначала повторим накопившееся, поэтому новых слов сегодня нет. На сегодня повторений хватит, остальные придут завтра.</p>}
@@ -99,19 +101,13 @@ export function NothingScreen({ nothing, perDay, onMore }: { nothing: Nothing; p
   )
 }
 
-const Fact = ({ n, children }: { n: ReactNode; children: ReactNode }) => (
-  <div>
-    <dt>{children}</dt>
-    <dd>{n}</dd>
-  </div>
-)
-
-export function Summary(p: { run: Run; title: string; actions: ReactNode; all: Map<string, Word>; settings: Settings; onRestart: () => void }) {
+/** fresh: занятие закончилось прямо сейчас. */
+export function Summary(p: { fresh: boolean; run: Run; title: string; actions: ReactNode; all: Map<string, Word>; settings: Settings; onRestart: () => void }) {
   if (p.run.id === 'lesson') return <DaySummary {...p} />
   return <QuizSummary {...p} />
 }
 
-function DaySummary({ run, title, actions, settings, onRestart }: Parameters<typeof Summary>[0]) {
+function DaySummary({ fresh, run, title, actions, settings, onRestart }: Parameters<typeof Summary>[0]) {
   const data = useLiveQuery(
     async () => ({ home: await homeState(settings), streak: await currentStreak(run.day), offers: await offersAfter(run) }),
     [settings, run],
@@ -125,7 +121,10 @@ function DaySummary({ run, title, actions, settings, onRestart }: Parameters<typ
   const left = [plan.repeats > 0 && `${plan.repeats} повторить`, plan.fresh > 0 && `${plan.fresh} новых`].filter(Boolean).join(' · ')
   return (
     <Screen title={title} backTo="" actions={actions} foot={<HomeButton />}>
-      <div className="stack">
+      <div className={`stack ${fresh ? 'opened' : ''}`}>
+        <div className="lock">
+          <KeyIcon />
+        </div>
         <dl className="facts sheet">
           <Fact n={plan.learnedToday}>{plural(plan.learnedToday, 'слово выучено', 'слова выучено', 'слов выучено').replace(/^\d+ /, '')}</Fact>
           <Fact n={plan.wrongToday}>{plural(plan.wrongToday, 'слово с ошибкой', 'слова с ошибкой', 'слов с ошибкой').replace(/^\d+ /, '')}</Fact>
@@ -163,7 +162,9 @@ function DaySummary({ run, title, actions, settings, onRestart }: Parameters<typ
 }
 
 function QuizSummary({ run, title, actions, all, onRestart }: Parameters<typeof Summary>[0]) {
-  const cards = run.id === 'exam' || run.id === 'mistakes'
+  /** Круг, пока на все слова не ответят верно: процент здесь ни о чём не говорит. */
+  const loop = run.id !== 'test' && run.id !== 'review' && run.id !== 'phrase'
+  const byHand = run.id === 'exam' || run.id === 'mistakes'
   const wrong = run.wrong.flatMap((id) => all.get(id) ?? [])
   return (
     <Screen
@@ -172,11 +173,12 @@ function QuizSummary({ run, title, actions, all, onRestart }: Parameters<typeof 
       actions={actions}
       foot={
         <>
-          {cards ? (
+          {byHand || run.id === 'phrase' ? (
             <button className="btn" onClick={onRestart}>
               Ещё раз
             </button>
           ) : (
+            !loop &&
             wrong.length > 0 && (
               <button className="btn" onClick={() => go(mistakesUrl(run.id === 'review' ? 'review' : 'test'), true)}>
                 Повторить ошибки
@@ -188,8 +190,10 @@ function QuizSummary({ run, title, actions, all, onRestart }: Parameters<typeof 
       }
     >
       <div className="result">
-        {cards ? (
-          <p className="meaning">Все слова отмечены «Знаю»: {run.words.length}</p>
+        {loop ? (
+          <p className="meaning">
+            {byHand ? 'Все слова отмечены «Знаю»' : 'На все слова отвечено верно'}: {run.words.length}
+          </p>
         ) : (
           <>
             <p className="percent">{score(run)}%</p>
@@ -201,7 +205,7 @@ function QuizSummary({ run, title, actions, all, onRestart }: Parameters<typeof 
       </div>
       {wrong.length > 0 && (
         <section className="block">
-          <h2>{cards ? 'Вспомнились не сразу' : 'Ошибки'}</h2>
+          <h2>{loop ? 'Вспомнились не сразу' : 'Ошибки'}</h2>
           <ul className="list words">
             {wrong.map((w) => (
               <li key={w.id}>

@@ -1,15 +1,23 @@
 import { expect, type Page } from '@playwright/test'
+import { phraseWords } from '../src/rules/phrase.ts'
 
 /** «Ученик»: видит текущее задание так же, как приложение, и нажимает кнопки на экране. */
 
 export interface Seen {
   k: number
-  t: 'gap' | 'write' | 'card' | 'choice' | 'meet' | 'pairs'
+  t: 'gap' | 'write' | 'card' | 'choice' | 'meet' | 'pairs' | 'build'
   id?: string
   ids?: string[]
   role?: string
   dir?: string
-  words: { id: string; ar: string; ru: string }[]
+  words: SeenWord[]
+}
+
+interface SeenWord {
+  id: string
+  ar: string
+  ru: string
+  example: string
 }
 
 export const read = <T,>(page: Page, store: string): Promise<T[]> =>
@@ -33,7 +41,7 @@ export async function current(page: Page, kind = 'lesson'): Promise<Seen | null>
   const row = (await read<{ id: string; run: { tasks: Seen[] } }>(page, 'runs')).find((r) => r.id === kind)
   const task = row?.run.tasks[0]
   if (!task) return null
-  const words = await read<{ id: string; ar: string; ru: string }>(page, 'words')
+  const words = await read<SeenWord>(page, 'words')
   return { ...task, words: (task.ids ?? [task.id!]).map((id) => words.find((w) => w.id === id)!) }
 }
 
@@ -59,6 +67,12 @@ export async function reply(page: Page, seen: Seen, ok = true, kind = 'lesson'):
     await page.getByRole('button', { name: 'Проверить' }).click()
     await expect(page.locator('.verdict')).toContainText(ok ? 'Верно' : 'Неверно')
     await next.click()
+  } else if (seen.t === 'build') {
+    const list = phraseWords(word.example)
+    await build(page, ok ? list : [...list].reverse())
+    await page.getByRole('button', { name: 'Проверить' }).click()
+    if (ok) await next.click()
+    else await page.getByRole('button', { name: 'Это ошибка' }).click()
   } else if (await page.getByRole('button', { name: 'Показать перевод' }).isVisible()) {
     await page.getByRole('button', { name: 'Показать перевод' }).click()
     await page.getByRole('button', { name: ok ? 'Знаю' : 'Не знаю', exact: true }).click()
@@ -75,6 +89,11 @@ export async function reply(page: Page, seen: Seen, ok = true, kind = 'lesson'):
     await next.click({ timeout: 500 }).catch(() => {})
   }
   await changed(page, kind, seen.k)
+}
+
+/** Собирает предложение нажатиями. */
+export async function build(page: Page, words: string[]): Promise<void> {
+  for (const w of words) await page.locator('.pool button:visible').filter({ has: page.locator(`text="${w}"`) }).first().click()
 }
 
 /** До конца занятия. Возвращает виды заданий по порядку. */

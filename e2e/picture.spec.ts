@@ -15,9 +15,11 @@ test('картинка сохраняется и видна только пос�
   await page.getByRole('button', { name: 'Дополнительно' }).click()
   await page.getByLabel('Выбрать картинку').setInputFiles('public/icon-512.png')
   await expect(page.getByAltText('Картинка к слову')).toBeVisible()
-  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
-  // Уходим сразу: слово всё равно сохраняется, и экран не перескакивает назад
-  await page.goto('#/kolody')
+  // Уходим в тот же миг: слово всё равно сохраняется, и экран не перескакивает назад
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).evaluate((b: HTMLButtonElement) => {
+    b.click()
+    location.hash = '#/kolody'
+  })
   await expect(page.getByText('Сохранено')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Колоды' })).toBeVisible()
   await page.getByRole('link', { name: /С картинкой/ }).click()

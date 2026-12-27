@@ -2,15 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import type { Word } from '../db/schema.ts'
 import { usePicture } from '../hooks.ts'
 import type { WordType } from '../rules/columns.ts'
+import type { Growth } from '../rules/ladder.ts'
 import { checkWriting, shuffled } from '../rules/quiz.ts'
 import type { Direction } from '../rules/run.ts'
 import { sizeClass, WordFull } from './Card.tsx'
+import { Grow } from './Grow.tsx'
 import { Icon } from './Icon.tsx'
 import { Ar, Example } from './ui.tsx'
 
 /** Сначала onAnswer: ответ сразу сохраняется. Потом onNext: человек посмотрел и идёт дальше. */
 interface Asked {
   word: Word
+  /** Слово выросло от этого ответа. */
+  growth: Growth | null
   onAnswer: (ok: boolean) => void
   onNext: () => void
 }
@@ -18,7 +22,7 @@ interface Asked {
 const TYPE_NAMES: Record<WordType, string> = { ism: 'исм', fil: "фи'ль", harf: 'харф' }
 
 /** Верно и неверно: значком и словом, а не только цветом. */
-const Verdict = ({ ok, children }: { ok: boolean; children?: ReactNode }) => (
+export const Verdict = ({ ok, children }: { ok: boolean; children?: ReactNode }) => (
   <p className={`verdict ${ok ? 'ok' : 'no'}`} role="status">
     <Icon name={ok ? 'check' : 'cross'} />
     <span>{children ?? (ok ? 'Верно' : 'Неверно')}</span>
@@ -45,14 +49,14 @@ export const Meet = ({ word, onNext, onKnown }: { word: Word; onNext: () => void
   </>
 )
 
-/** Четыре ответа и «Дальше» под большим пальцем. */
-function Options({ options, right, picked, arabic, onPick, onNext }: {
+/** Четыре ответа и «Дальше» под большим пальцем. Нет onNext: дальше ведёт время. */
+export function Options({ options, right, picked, arabic, onPick, onNext }: {
   options: Word[]
   right: string
   picked: string | null
   arabic: boolean
   onPick: (id: string) => void
-  onNext: () => void
+  onNext?: () => void
 }) {
   return (
     <div className="options">
@@ -66,9 +70,11 @@ function Options({ options, right, picked, arabic, onPick, onNext }: {
           </button>
         )
       })}
-      <button className="btn main next" style={{ visibility: picked === null ? 'hidden' : undefined }} onClick={onNext}>
-        Дальше
-      </button>
+      {onNext && (
+        <button className="btn main next" style={{ visibility: picked === null ? 'hidden' : undefined }} onClick={onNext}>
+          Дальше
+        </button>
+      )}
     </div>
   )
 }
@@ -76,7 +82,7 @@ function Options({ options, right, picked, arabic, onPick, onNext }: {
 /** Сколько видна зелёная вспышка, если не нажимать «Дальше». */
 const FLASH = 700
 
-export function Choice({ word, options, dir, onAnswer, onNext }: Asked & { options: Word[]; dir: Direction }) {
+export function Choice({ word, growth, options, dir, onAnswer, onNext }: Asked & { options: Word[]; dir: Direction }) {
   const [picked, setPicked] = useState<string | null>(null)
   const arabicFirst = dir === 'ar-ru'
   const ok = picked === word.id
@@ -99,6 +105,7 @@ export function Choice({ word, options, dir, onAnswer, onNext }: Asked & { optio
               <p className="meaning large">{word.ru}</p>
             )}
             {picked !== null && <Verdict ok={ok} />}
+            {picked !== null && growth && <Grow growth={growth} />}
           </div>
         </div>
       </div>
@@ -113,7 +120,7 @@ export function Choice({ word, options, dir, onAnswer, onNext }: Asked & { optio
   )
 }
 
-export function Gap({ word, options, onAnswer, onNext }: Asked & { options: Word[] }) {
+export function Gap({ word, growth, options, onAnswer, onNext }: Asked & { options: Word[] }) {
   const [picked, setPicked] = useState<string | null>(null)
   const ok = picked === word.id
   return (
@@ -126,6 +133,7 @@ export function Gap({ word, options, onAnswer, onNext }: Asked & { options: Word
             {picked !== null && (
               <>
                 <Verdict ok={ok} />
+                {growth && <Grow growth={growth} />}
                 <p>
                   <Ar className="ar-word">{word.ar}</Ar> <span className="muted">{word.ru}</span>
                 </p>
@@ -145,7 +153,7 @@ export function Gap({ word, options, onAnswer, onNext }: Asked & { options: Word
   )
 }
 
-export function Write({ word, all, onAnswer, onNext }: Asked & { all: Word[] }) {
+export function Write({ word, growth, all, onAnswer, onNext }: Asked & { all: Word[] }) {
   const [text, setText] = useState('')
   const [result, setResult] = useState<'exact' | 'soft' | 'wrong' | null>(null)
   const [other, setOther] = useState('')
@@ -196,6 +204,7 @@ export function Write({ word, all, onAnswer, onNext }: Asked & { all: Word[] }) 
                 <p lang="ar" dir="rtl" className={`ar ${sizeClass(word.ar)}`}>
                   {word.ar}
                 </p>
+                {growth && <Grow growth={growth} />}
                 {result === 'wrong' && text.trim() && (
                   <p className="muted">
                     Вы написали: <Ar className="ar-text">{text}</Ar>

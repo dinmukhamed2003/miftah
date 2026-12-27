@@ -56,6 +56,8 @@ test('урок прервали и закрыли приложение: прод
   for (let i = 0; i < 12; i++) await reply(page, (await current(page))!)
   const before = (await current(page))!
   await page.getByRole('button', { name: 'Назад' }).click()
+  // Иначе перезагрузка обгоняет переход назад
+  await expect(page.getByRole('link', { name: 'Продолжить урок' })).toBeVisible()
   await page.reload()
   await page.getByRole('link', { name: 'Продолжить урок' }).click()
   await expect(page.getByText('12 из 50')).toBeVisible()

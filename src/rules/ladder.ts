@@ -5,7 +5,7 @@ export const INTERVALS = [0, 1, 3, 7, 14, 30, 90, 180] as const
 export const TOP_STEP = 7
 const KNOWN_DAYS = 30
 const HARD_AFTER = 3
-const EASY_AFTER = 3
+export const EASY_AFTER = 3
 
 export interface Mark {
   /** 0: ещё не выучено в первом уроке. */
@@ -57,6 +57,30 @@ export const lateness = (m: Mark, day: string) =>
   m.due === null ? -1 : daysBetween(m.due, day) / (m.known ? KNOWN_DAYS : INTERVALS[m.step] || 1)
 
 export const repeatExercise = (m: Mark): 'gap' | 'write' => (m.known || m.step >= 4 ? 'write' : 'gap')
+
+// ---------- Рост слова ----------
+
+/** 🌱 ступень 1, 🌿 ступени 2–4, 🌳 с пятой. */
+export type Stage = 'sprout' | 'herb' | 'tree'
+
+/** null: слово ещё не выучено в первом уроке. */
+export const stageOf = (m: { step: number }): Stage | null => (m.step === 0 ? null : m.step === 1 ? 'sprout' : m.step <= 4 ? 'herb' : 'tree')
+
+export interface Growth {
+  from: Stage | null
+  to: Stage
+  /** Слово дошло до последней ступени. */
+  learned: boolean
+}
+
+/** Вырастет ли слово от верного ответа на повторении. */
+export function growth(m: Mark, day: string): Growth | null {
+  const next = repeatAnswer(m, true, day)
+  const from = stageOf(m)
+  const to = stageOf(next)!
+  const learned = next.step === TOP_STEP && m.step !== TOP_STEP
+  return from !== to || learned ? { from, to, learned } : null
+}
 
 // ---------- План дня ----------
 

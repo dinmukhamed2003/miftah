@@ -177,6 +177,7 @@ a { color: var(--accent); }
 .learn .key { width: 34px; height: 34px; }
 .key { fill: currentColor; stroke: none; }
 .ready { min-height: 68px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid var(--gold); border-radius: 18px; color: var(--gold); font-size: 1.25rem; font-weight: 700; }
+.fire { margin-top: 14px; text-align: center; font-weight: 600; }
 .extra { width: 100%; margin-top: 10px; color: inherit; border-color: var(--on-deep-soft); }
 .over { margin-bottom: 12px; color: var(--on-deep-soft); }
 
@@ -334,6 +335,31 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 .result { text-align: center; padding: 24px 0 6px; }
 .percent { font-size: 4rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
+/* Слово выросло: прежнее растение уходит, новое поднимается от земли */
+.grow { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
+.plant { display: grid; font-size: 1.75rem; line-height: 1.2; }
+.plant i { grid-area: 1 / 1; font-style: normal; transform-origin: 50% 90%; }
+.plant .was { opacity: 0; animation: plant-was 120ms ease-in; }
+.plant .now { animation: plant-now 260ms var(--ease-out) 40ms backwards; }
+@keyframes plant-was { from { opacity: 1; } to { opacity: 0; transform: scale(0.9); } }
+@keyframes plant-now { from { opacity: 0; transform: scale(0.5); } }
+
+/* Урок закончен: ключ поворачивается, открывается итог дня */
+.lock { justify-self: center; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: var(--green-deep); color: var(--gold); --key-hole: var(--green-deep); }
+.lock .key { width: 46px; height: 46px; }
+.opened .lock .key { animation: key-turn 280ms var(--ease-in-out); }
+.opened > .lock ~ * { animation: unlocked 220ms var(--ease-out) 80ms backwards; }
+@keyframes key-turn { from { transform: rotate(-90deg); } }
+@keyframes unlocked { from { opacity: 0; transform: translateY(10px); } }
+
+/* Переведи предложение */
+.built { justify-content: center; align-content: flex-start; width: 100%; min-height: 58px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+.built .small { align-self: center; }
+.built button:disabled { opacity: 1; cursor: default; }
+.pool { flex: none; max-height: 46%; overflow-y: auto; justify-content: center; }
+
+.clock { transition: width 200ms linear; }
+
 /* Низкий экран: ответы в два столбца, чтобы вопрос не сжимался */
 @media (max-height: 610px) {
   .options { grid-template-columns: 1fr 1fr; }
@@ -343,8 +369,12 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
   .ask .big { font-size: calc(2.625rem * var(--ar-scale)); }
   .ask .big.long { font-size: calc(2rem * var(--ar-scale)); }
   .pairs .option { min-height: 52px; }
+  .ask .meaning { font-size: 1.125rem; }
+  .ask .meaning.large { font-size: 1.5rem; }
+  .built, .pool { gap: 6px; }
+  .built button, .pool button { min-height: 44px; padding-inline: 10px; }
 }
-@media (max-width: 374px) { .head h1 { font-size: 1rem; padding: 0 2px; } }
+@media (max-width: 374px) { .head h1 { font-size: 0.875rem; padding: 0 2px; } .head .icon-btn { width: 40px; } .head { gap: 0; } .answers { gap: 8px; } .answers .btn { font-size: 1rem; gap: 6px; padding-inline: 4px; } }
 
 .check { cursor: pointer; }
 .check input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
@@ -360,6 +390,44 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 .part b { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .part .icon { width: 18px; height: 18px; color: var(--accent); }
 .part.now { border-color: var(--accent); }
+
+/* ---------- Практика и списки ---------- */
+
+.return { min-height: 44px; padding: 6px 16px; margin: 0 16px 12px; }
+.offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 1.125rem; }
+/* Открыта клавиатура: места мало, важнее всего слово и само предложение */
+:root[data-typing] .writing { gap: 6px; margin-top: -12px; }
+:root[data-typing] .writing .field > span { display: none; }
+:root[data-typing] .writing .input { line-height: 1.6; padding-block: 2px; }
+.phrase { display: flex; align-items: center; padding-right: 6px; }
+.phrase .icon-btn { color: var(--accent); }
+.own { flex: 1; min-width: 0; min-height: 60px; padding: 8px 6px 10px 16px; display: grid; gap: 2px; border: 0; background: none; text-align: start; }
+.own .ar-text { text-align: right; overflow-wrap: anywhere; }
+
+/* ---------- Прогресс ---------- */
+
+.facts.two { grid-template-columns: 1fr 1fr; }
+.sheet > .facts dd { font-size: 1.625rem; }
+.learned { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.month { display: grid; gap: 14px; }
+.readout { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 0.9375rem; }
+.readout > .muted { flex-basis: 100%; }
+.readout b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.charts { display: grid; gap: 14px; touch-action: pan-y; cursor: pointer; border-radius: 6px; user-select: none; -webkit-user-select: none; }
+.columns30 figcaption { font-size: 0.875rem; font-weight: 600; margin-bottom: 12px; }
+.plot { position: relative; height: 92px; margin-left: 30px; }
+.tick { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); }
+.tick b { position: absolute; left: -30px; top: 0; transform: translateY(-50%); font-size: 0.6875rem; font-weight: 400; line-height: 1; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(30, 1fr); }
+.bars > span { display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; border-radius: 3px 3px 0 0; }
+.bars > .on { background: var(--accent-soft); }
+.bars i { width: 100%; max-width: 24px; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent); }
+.dates { display: flex; justify-content: space-between; margin: -8px 0 0 30px; }
+.month summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }
+.month table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+.month th { font-weight: 600; font-size: 0.8125rem; color: var(--ink-soft); }
+.month th, .month td { padding: 8px 0; border-top: 1px solid var(--line); text-align: right; }
+.month th:first-child, .month td:first-child { text-align: left; }
 
 /* ---------- Окна и сообщения ---------- */
 

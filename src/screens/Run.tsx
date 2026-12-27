@@ -4,12 +4,14 @@ import { Card } from '../components/Card.tsx'
 import { Choice, Gap, Meet, Pairs, Write } from '../components/exercises.tsx'
 import { ask, toast } from '../components/dialogs.tsx'
 import { Icon } from '../components/Icon.tsx'
+import { Phrase } from '../components/Phrase.tsx'
 import { Screen } from '../components/ui.tsx'
-import { addExtra, answer, undo } from '../db/runs.ts'
+import { addExtra, answer, pauseIn, saveRun, undo } from '../db/runs.ts'
 import { db, type Word } from '../db/schema.ts'
 import type { Settings } from '../db/settings.ts'
 import { allWords, setStar } from '../db/store.ts'
 import { today } from '../rules/day.ts'
+import { growth as growthOf, type Growth } from '../rules/ladder.ts'
 import { pickOptions, realExercise } from '../rules/quiz.ts'
 import { remaining, type Move, type Run, type Task } from '../rules/run.ts'
 import { back, go, snapshot } from '../router.ts'
@@ -19,7 +21,7 @@ import { NothingScreen, Summary } from './RunEnd.tsx'
 /** Занятие, из которого вышли править слово: после правки продолжается без вопросов. */
 let session: { address: string; key: string } | null = null
 
-/** Урок, тест, общее повторение, экзамен и «Повторить ошибки». */
+/** Урок, тест, общее повторение, экзамен и практика по словам. */
 export function RunScreen({ address, settings }: { address: string; settings: Settings }) {
   const kind = kindOf(address)!
   const [phase, setPhase] = useState<'wait' | 'play' | Nothing>('wait')
@@ -38,7 +40,8 @@ export function RunScreen({ address, settings }: { address: string; settings: Se
   const open = async () => {
     const run = (await db.runs.get(kind))?.run
     if (run && session?.address === address && session.key === run.key) return setPhase('play')
-    if (!run || run.finished) return start()
+    // «Ошибки дня» и «Трудные» собираются заново: исправленные слова туда уже не попадут
+    if (!run || run.finished || kind === 'today' || kind === 'hard') return start()
     if (kind === 'lesson') {
       if (run.day !== today()) return start()
       if (address === HOME_LESSON || run.key === address) return play(run)
@@ -54,7 +57,11 @@ export function RunScreen({ address, settings }: { address: string; settings: Se
       { label: 'Продолжить', value: 'old', kind: 'main' },
       { label: 'Начать заново', value: 'new' },
     ])
-    if (what === 'old') return play(run)
+    if (what === 'old') {
+      // Начали вчера, а продолжают сегодня: ошибки должны попасть в сегодняшние
+      if (run.day !== today()) await saveRun({ ...run, day: today() })
+      return play(run)
+    }
     return what === 'new' ? start() : back()
   }
 
@@ -82,7 +89,7 @@ export function RunScreen({ address, settings }: { address: string; settings: Se
   return <Player run={row.run} undone={row.undone} canUndo={row.undo !== null} all={all} settings={settings} onRestart={() => void start()} />
 }
 
-const LESSON_STAGE = { gap: 'Повторение', write: 'Повторение', meet: 'Знакомство', choice: 'Выбор из 4', pairs: 'Найти пары', card: 'Вспомните сами', drill: '', recall: '' } as const
+const LESSON_STAGE = { gap: 'Повторение', write: 'Повторение', meet: 'Знакомство', choice: 'Выбор из 4', pairs: 'Найти пары', card: 'Вспомните сами', build: '', drill: '', recall: '' } as const
 const stageOf = (run: Run, t: Task | undefined) =>
   run.id !== 'lesson' ? run.title : !t ? 'Итог дня' : 'role' in t && (t.role === 'repeat' || t.role === 'again') ? 'Повторение' : LESSON_STAGE[t.t]
 
@@ -95,6 +102,10 @@ function Player({ run, undone, canUndo, all, settings, onRestart }: { run: Run; 
   /** Растёт, если ответ не сохранился: задание начинается заново. */
   const [round, setRound] = useState(0)
   const [leaving, setLeaving] = useState<{ word: Word; known: boolean; key: string } | null>(null)
+  /** Слово выросло от последнего ответа. */
+  const [growth, setGrowth] = useState<Growth | null>(null)
+  /** Урок закончился прямо сейчас, а не открыт заново: тогда ключ поворачивается. */
+  const played = useRef(false)
 
   const task = held ?? run.tasks[0]
   const byId = new Map(all.filter((w) => !w.paused).map((w) => [w.id, w]))
@@ -119,6 +130,8 @@ function Player({ run, undone, canUndo, all, settings, onRestart }: { run: Run; 
   }
   /** Ответ сохраняется сразу, а на экране остаётся разбор до «Дальше». */
   const hold = (t: Task, ok: boolean) => {
+    const grows = ok && 'role' in t && t.role === 'repeat' && 'id' in t && mark?.id === t.id
+    setGrowth(grows ? growthOf(mark, run.day) : null)
     setHeld(t)
     setSpent(t.k)
     void send(t, { a: 'answer', ok })
@@ -133,6 +146,25 @@ function Player({ run, undone, canUndo, all, settings, onRestart }: { run: Run; 
     setSpent(0)
     setLeaving(null)
   }, [undone])
+
+  const id = task && 'id' in task ? task.id : ''
+  const mark = useLiveQuery(() => db.progress.get(id), [id])
+  useEffect(() => {
+    if (task) played.current = true
+  }, [task])
+
+  const pause = async (w: Word) => {
+    try {
+      const next = held === null && task?.t === 'meet' ? await nextFresh(run) : null
+      const after = await pauseIn(kind, w.id, next)
+      setHeld(null)
+      if (after?.finished) await markPassed(after)
+      toast('Слово отложено. Вернуть его можно в «Колодах».')
+    } catch (e) {
+      console.error(e)
+      toast('Не удалось отложить слово. Попробуйте ещё раз.')
+    }
+  }
 
   const total = run.done + remaining(run)
   const word = task && 'id' in task ? byId.get(task.id) : undefined
@@ -151,12 +183,15 @@ function Player({ run, undone, canUndo, all, settings, onRestart }: { run: Run; 
           <button className="icon-btn" aria-label="Изменить слово" onClick={() => go(`slovo/${word.id}`)}>
             <Icon name="edit" />
           </button>
+          <button className="icon-btn" aria-label="Отложить слово" onClick={() => void pause(word)}>
+            <Icon name="pause" />
+          </button>
         </>
       )}
     </>
   )
 
-  if (!task) return <Summary run={run} title={stageOf(run, task)} actions={actions} all={byId} settings={settings} onRestart={onRestart} />
+  if (!task) return <Summary fresh={played.current} run={run} title={stageOf(run, task)} actions={actions} all={byId} settings={settings} onRestart={onRestart} />
 
   const ready = lost.length === 0 && (held !== null || task.k !== spent)
   return (
@@ -173,7 +208,7 @@ function Player({ run, undone, canUndo, all, settings, onRestart }: { run: Run; 
         {'check' in task && task.check && <p className="muted small">Вы отметили это слово «Уже знаю». Проверим один раз.</p>}
         {ready && (
           <TaskView
-            key={`${task.k}-${round}-${undone}`} task={task} word={word} byId={byId} direction={settings.direction}
+            key={`${task.k}-${round}-${undone}`} task={task} word={word} byId={byId} direction={settings.direction} growth={growth}
             onHold={(ok) => hold(task, ok)} onNext={() => setHeld(null)} onPass={(m) => pass(task, m)}
             onPair={(id, ok) => void send(task, { a: 'pair', id, ok })}
             onKnown={async () => pass(task, { a: 'known', next: await nextFresh(run) })}
@@ -198,6 +233,7 @@ interface TaskProps {
   word: Word | undefined
   byId: Map<string, Word>
   direction: Settings['direction']
+  growth: Growth | null
   onHold: (ok: boolean) => void
   onNext: () => void
   onPass: (m: Move) => void
@@ -215,7 +251,9 @@ function TaskView(p: TaskProps) {
   if (!word || task.t === 'drill' || task.t === 'recall') return null
   if (task.t === 'meet') return <Meet word={word} onNext={() => p.onPass({ a: 'met' })} onKnown={p.onKnown} />
 
-  const asked = { word, onAnswer: p.onHold, onNext: p.onNext }
+  if (task.t === 'build') return <Phrase word={word} onAnswer={p.onHold} onNext={p.onNext} onDecide={(ok) => p.onPass({ a: 'answer', ok })} />
+
+  const asked = { word, growth: p.growth, onAnswer: p.onHold, onNext: p.onNext }
   switch (realExercise(task.t, word.example !== '' && word.place !== null, options !== null)) {
     case 'choice': return <Choice {...asked} options={options!} dir={task.t === 'choice' ? task.dir : 'ar-ru'} />
     case 'gap': return <Gap {...asked} options={options!} />

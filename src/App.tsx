@@ -14,13 +14,18 @@ import { ExamScreen } from './screens/Exam.tsx'
 import { ExcelScreen } from './screens/Excel.tsx'
 import { HelpScreen } from './screens/Help.tsx'
 import { HomeScreen } from './screens/Home.tsx'
+import { HardScreen, MistakesScreen, PausedScreen, StarredScreen } from './screens/Lists.tsx'
 import { PlacesScreen } from './screens/Places.tsx'
+import { PracticeScreen } from './screens/Practice.tsx'
+import { ProgressScreen } from './screens/Progress.tsx'
 import { RunScreen } from './screens/Run.tsx'
 import { SearchScreen } from './screens/Search.tsx'
+import { OwnScreen, SentencesScreen } from './screens/Sentences.tsx'
 import { SettingsScreen } from './screens/Settings.tsx'
-import { SoonScreen } from './screens/Soon.tsx'
+import { SprintScreen } from './screens/Sprint.tsx'
 import { WelcomeScreen } from './screens/Welcome.tsx'
 import { WordScreen } from './screens/WordForm.tsx'
+import { kindOf } from './study.ts'
 
 const TABS: { to: string; title: string; icon: IconName }[] = [
   { to: '', title: 'Главная', icon: 'home' },
@@ -31,10 +36,15 @@ const TABS: { to: string; title: string; icon: IconName }[] = [
 ]
 
 /** Здесь не предлагаем обновиться: перезагрузка прервала бы дело. */
-const BUSY = new Set(['urok', 'test', 'povtorenie', 'ekzamen', 'oshibki', 'slovo', 'excel'])
+const BUSY = new Set(['slovo', 'excel', 'sprint', 'svoyo'])
+const isBusy = (here: string) => BUSY.has(here) || kindOf(here) !== undefined
 
 function pick(route: Route, s: Settings, day: string) {
   const [name = '', id = ''] = route.path
+  if (kindOf(name)) {
+    // Без адреса колод «Учить перед экзаменом» сначала спрашивает, что учить
+    return name === 'ekzamen' && !route.query.toString() ? <ExamScreen /> : <RunScreen key={route.full} address={route.full} settings={s} />
+  }
   switch (name) {
     case 'kolody': return <DecksScreen />
     case 'papka': return <FolderScreen key={id} id={id} />
@@ -43,18 +53,18 @@ function pick(route: Route, s: Settings, day: string) {
     case 'slovo': return <WordScreen key={route.full} id={id === 'novoe' ? null : id} deckId={route.query.get('koloda')} />
     case 'excel': return <ExcelScreen />
     case 'otmetit': return <PlacesScreen />
-    case 'urok':
-    case 'test':
-    case 'povtorenie':
-    case 'ekzamen':
-    case 'oshibki':
-      // Без адреса колод «Учить перед экзаменом» сначала спрашивает, что учить
-      return name === 'ekzamen' && !route.query.toString() ? <ExamScreen /> : <RunScreen key={route.full} address={route.full} settings={s} />
     case 'poisk': return <SearchScreen />
     case 'nastroyki': return <SettingsScreen settings={s} />
     case 'pomosch': return <HelpScreen />
-    case 'praktika': return <SoonScreen title="Практика" text="Спринт, «Переведи предложение», «Своё предложение» и «Ошибки дня» появятся на этапе 3." />
-    case 'progress': return <SoonScreen title="Прогресс" text="Рост слов, график за 30 дней и дни подряд появятся на этапе 3." />
+    case 'praktika': return <PracticeScreen day={day} />
+    case 'sprint': return <SprintScreen settings={s} />
+    case 'svoyo': return <OwnScreen key={id} id={id || null} />
+    case 'predlozheniya': return <SentencesScreen />
+    case 'oshibki-dnya': return <MistakesScreen day={day} />
+    case 'trudnye': return <HardScreen />
+    case 'vazhnye': return <StarredScreen />
+    case 'otlozhennye': return <PausedScreen />
+    case 'progress': return <ProgressScreen day={day} />
     default: return <HomeScreen key={day} settings={s} />
   }
 }
@@ -78,7 +88,7 @@ export function App() {
   const tab = TABS.find((t) => t.to === here)
   return (
     <div className="app">
-      {needRefresh && !BUSY.has(here) && (
+      {needRefresh && !isBusy(here) && (
         <div className="update">
           Доступно обновление
           <button className="btn" onClick={() => void updateServiceWorker(true)}>

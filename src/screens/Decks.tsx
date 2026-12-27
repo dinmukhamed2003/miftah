@@ -9,6 +9,7 @@ import {
 import { byName, plural, wordsCount } from '../rules/names.ts'
 import { back, go } from '../router.ts'
 import { cardsUrl, isStarted, lessonUrl, offersOf, viewDeck } from '../study.ts'
+import { MenuItem } from './Practice.tsx'
 import { askTest, OfferNote } from './RunEnd.tsx'
 
 interface Totals {
@@ -52,10 +53,12 @@ export function DecksScreen() {
       decks: byName(await allDecks()),
       totals: await deckTotals(words),
       unplaced: words.filter((w) => w.example && w.place === null).length,
+      starred: words.filter((w) => w.starred).length,
+      paused: words.filter((w) => w.paused).length,
     }
   })
   if (!data) return <Screen title="Колоды">{null}</Screen>
-  const { folders, decks, totals, unplaced } = data
+  const { folders, decks, totals, unplaced, starred, paused } = data
   const loose = decks.filter((d) => !folders.some((f) => f.id === d.folderId))
 
   const newFolder = async () => {
@@ -128,17 +131,9 @@ export function DecksScreen() {
       )}
       {totals.size > 0 && (
         <ul className="list" style={{ marginTop: 26 }}>
-          <li>
-            <Link to="ekzamen" className="item">
-              <Icon name="exam" />
-              <span>
-                <span className="t">Учить перед экзаменом</span>
-                <br />
-                <span className="muted small">Все слова выбранных колод карточками</span>
-              </span>
-              <Icon name="go" className="go" />
-            </Link>
-          </li>
+          <MenuItem to="ekzamen" icon="exam" title="Учить перед экзаменом" text="Все слова выбранных колод карточками" />
+          <MenuItem to="vazhnye" icon="star" title={starred > 0 ? `Важные слова: ${starred}` : 'Важные слова'} />
+          <MenuItem to="otlozhennye" icon="pause" title={paused > 0 ? `Отложенные слова: ${paused}` : 'Отложенные слова'} />
         </ul>
       )}
       {folders.length + decks.length === 0 && <p className="empty">Колод пока нет. Создайте первую и добавьте в неё слова.</p>}
@@ -359,7 +354,7 @@ export function DeckScreen({ id }: { id: string }) {
           <ul className="list words">
             {words.map((w) => (
               <li key={w.id}>
-                <WordItem word={w} />
+                <WordItem word={w} note={w.paused ? 'отложено' : undefined} />
               </li>
             ))}
           </ul>
