@@ -9,6 +9,7 @@ ZADANIE.md
 # Выгрузки слов и копии с прогрессом
 *.xlsx
 *.miftah
+miftah-kopiya-*.json
 /lichnoe/
 
 # Скиллы ставятся заново по skills-lock.json
@@ -28,3 +29,6 @@ playwright-report/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Выдуманные файлы для проверок, личных слов в них нет
+!e2e/fixtures/*.xlsx
