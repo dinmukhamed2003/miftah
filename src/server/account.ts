@@ -9,6 +9,9 @@ import { NO_NET, Trouble } from './trouble.ts'
 /** Отметка в базе: слова накопились до аккаунта, ждать сервер не нужно. */
 export const HAD_WORDS = 'had-words'
 
+/** Напоминания этого человека на телефоне больше не нужны: им может пользоваться другой. */
+const quiet = () => import('./reminders.ts').then((r) => r.turnOff()).catch(console.error)
+
 /** Просит серверную функцию. Отказ приходит с готовым текстом. */
 export async function call<T>(name: 'join' | 'account', body: Record<string, unknown>): Promise<T> {
   const { data, error } = await (await server()).functions.invoke(name, { body })
@@ -63,6 +66,7 @@ function restart(): void {
 }
 
 export async function signOut(): Promise<void> {
+  await quiet()
   await dropSession()
   writeAccount(null)
   restart()
@@ -86,6 +90,7 @@ export async function changePassword(next: string, current?: string): Promise<vo
 export async function removeAccount(): Promise<void> {
   const a = readAccount()!
   await call('account', { do: 'remove', sure: true })
+  await quiet()
   await dropSession()
   forgetBase(a.id)
   writeAccount(null)

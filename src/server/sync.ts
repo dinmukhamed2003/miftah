@@ -96,6 +96,25 @@ export async function applyRows(db: MiftahDb, rows: ServerRow[]): Promise<void> 
   })
 }
 
+const SKIPPED = 'skipped'
+/** Настройки, о которых прежняя версия приложения не знала. Если они пришли раньше обновления, она их пропустила. */
+const NEW_SETTINGS = ['reminders']
+
+/** Один раз после обновления забирает пропущенное. */
+export async function pullSkipped(db: MiftahDb, c: SupabaseClient): Promise<void> {
+  if (((await db.sync.get(SKIPPED))?.value as string | undefined) === NEW_SETTINGS.join()) return
+  for (const key of NEW_SETTINGS) {
+    const { data, error } = await c.from('records').select('data,updated_at,deleted').eq('kind', 'settings').eq('id', key).limit(1)
+    if (error) throw new Error(error.message)
+    const row = data[0] as Pick<ServerRow, 'data' | 'updated_at' | 'deleted'> | undefined
+    await db.transaction('rw', [db.settings, db.outbox], async () => {
+      fromServer()
+      if (row && !row.deleted && !(await db.settings.get(key))) await db.settings.put({ key, value: row.data.value, updatedAt: row.updated_at })
+    })
+  }
+  await db.sync.put({ key: SKIPPED, value: NEW_SETTINGS.join() })
+}
+
 async function pull(db: MiftahDb, c: SupabaseClient): Promise<void> {
   for (;;) {
     const after = ((await db.sync.get(CURSOR))?.value as number | undefined) ?? 0

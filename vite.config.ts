@@ -29,7 +29,13 @@ export default defineConfig({
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], cleanupOutdatedCaches: true },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        cleanupOutdatedCaches: true,
+        // Приём уведомлений. Сам файл хранит service worker, второй раз запоминать его не нужно
+        importScripts: ['push-sw.js'],
+        globIgnores: ['push-sw.js'],
+      },
     }),
   ],
   test: { include: ['tests/**/*.test.ts'] },

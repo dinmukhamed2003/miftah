@@ -1,10 +1,13 @@
 import { freeDays, streak, type DayState } from '../rules/day.ts'
-import { isDue, isFresh, lateness, planDay, type Mark } from '../rules/ladder.ts'
+import { isFresh, type Mark } from '../rules/ladder.ts'
+import { makePlan, type DayPlan } from '../rules/plan.ts'
 import { pairGroups } from '../rules/quiz.ts'
 import { applyChange, step, type Context, type Move, type Run, type RunKind } from '../rules/run.ts'
 import { db, type Answer, type Progress, type Word } from './schema.ts'
 import { loadSettings, saveSetting, type Settings } from './settings.ts'
 import { allWords, progressOf, setPaused } from './store.ts'
+
+export type { DayPlan }
 
 /** Всё, что можно учить: без удалённых и отложенных. */
 export interface Study {
@@ -19,46 +22,8 @@ export async function loadStudy(): Promise<Study> {
 
 const answersOf = async (day: string): Promise<Answer[]> => (await db.answers.where('day').equals(day).toArray()).filter((a) => !a.deleted)
 
-export interface DayPlan {
-  day: string
-  /** Сколько повторить и сколько новых осталось на сегодня. */
-  repeats: number
-  fresh: number
-  overload: boolean
-  /** Делать сегодня больше нечего. */
-  done: boolean
-  /** Все слова, у которых подошёл срок: сначала самые просроченные. */
-  due: string[]
-  /** Сколько неначатых слов осталось всего. */
-  freshLeft: number
-  learnedToday: number
-  /** Слова с ошибкой за сегодня. */
-  wrongToday: number
-}
-
 export async function dayPlan(day: string, s: Settings, study: Study): Promise<DayPlan> {
-  const answers = await answersOf(day)
-  const learnedToday = new Set(answers.filter((a) => a.kind === 'new').map((a) => a.wordId)).size
-  const marks = study.words.flatMap((w) => study.progress.get(w.id) ?? [])
-  const due = marks
-    .filter((p) => isDue(p, day))
-    .map((p) => ({ id: p.id, late: lateness(p, day) }))
-    .sort((a, b) => b.late - a.late)
-    .map((x) => x.id)
-  const freshLeft = marks.filter(isFresh).length
-  const plan = planDay({
-    due: due.length,
-    repeatedToday: answers.filter((a) => a.kind === 'repeat').length,
-    learnedToday,
-    newPerDay: s.newPerDay,
-    extra: s.extra?.day === day ? s.extra.count : 0,
-  })
-  const fresh = Math.min(plan.fresh, freshLeft)
-  return {
-    day, repeats: plan.repeats, fresh, overload: plan.overload, due, freshLeft, learnedToday,
-    done: study.words.length > 0 && plan.repeats === 0 && fresh === 0,
-    wrongToday: new Set(answers.filter((a) => !a.ok).map((a) => a.wordId)).size,
-  }
+  return makePlan(day, s, study.words.flatMap((w) => study.progress.get(w.id) ?? []), await answersOf(day))
 }
 
 /** «Ещё 5 слов» сверх того, что уже выучено сегодня. */

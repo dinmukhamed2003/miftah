@@ -6,6 +6,7 @@ import { allDecks, deckWords, getAlive, progressOf } from './db/store.ts'
 import { today } from './rules/day.ts'
 import { isFresh, repeatExercise } from './rules/ladder.ts'
 import { byName } from './rules/names.ts'
+import { SHORT_LESSON } from './rules/reminders.ts'
 import { describeParts, type PartInfo } from './rules/parts.ts'
 import { canBuild } from './rules/phrase.ts'
 import { shuffled } from './rules/quiz.ts'
@@ -79,6 +80,8 @@ const targetQuery = (t: Source) => t.kind === 'starred' ? 'vazhnye=1' : `${t.kin
 
 /** Урок с Главной: повторение из всех колод. */
 export const HOME_LESSON = 'urok'
+/** После перерыва: только несколько слов на повторение. Повторять нечего: столько же новых. */
+export const SHORT_RUN = 'urok?korotko=1'
 export const lessonUrl = (t: Source) => `urok?${targetQuery(t)}`
 export const testUrl = (deckId: string, all: boolean) => `test?koloda=${deckId}&skolko=${all ? 'vse' : 20}`
 export const reviewUrl = (deckId: string, triple: number) => `povtorenie?koloda=${deckId}&troyka=${triple}`
@@ -219,8 +222,9 @@ export async function startRun(address: string): Promise<{ run: Run } | { nothin
     if (found.total === 0) return empty
     if (target && target.kind !== 'starred') await saveSetting('current', target)
     const plan = await dayPlan(day, s, study)
-    const repeats = plan.due.filter((id) => !found.scope || found.scope.has(id)).slice(0, plan.repeats)
-    const fresh = found.fresh.slice(0, plan.fresh).map((w) => w.id)
+    const short = query.has('korotko') ? SHORT_LESSON : Infinity
+    const repeats = plan.due.filter((id) => !found.scope || found.scope.has(id)).slice(0, Math.min(plan.repeats, short))
+    const fresh = found.fresh.slice(0, short < Infinity && repeats.length > 0 ? 0 : Math.min(plan.fresh, short)).map((w) => w.id)
     if (repeats.length + fresh.length === 0) {
       if (plan.overload) return { nothing: { why: 'overload', target } }
       if (found.fresh.length > 0) return { nothing: { why: 'enough' } }
@@ -231,7 +235,7 @@ export async function startRun(address: string): Promise<{ run: Run } | { nothin
       const p = study.progress.get(id)!
       return { id, exercise: repeatExercise(p), check: p.known === 1 }
     })
-    return save(startLesson({ key: address, day, address, title: found.title }, list, fresh, ctx))
+    return save(startLesson({ key: address, day, address, title: short < Infinity ? 'Короткий урок' : found.title }, list, fresh, ctx))
   }
 
   const quiz = (id: RunKind, title: string, words: Word[]) =>

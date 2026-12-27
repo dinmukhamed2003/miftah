@@ -8,7 +8,8 @@ import { snapshot } from '../router.ts'
 import { kindOf } from '../study.ts'
 import { HAD_WORDS, loadAccount } from './account.ts'
 import { server } from './client.ts'
-import { exchange, NeedLogin } from './sync.ts'
+import { keepPhone } from './reminders.ts'
+import { exchange, NeedLogin, pullSkipped } from './sync.ts'
 
 /** Когда отправлять: при открытии, при появлении связи, после урока и вскоре после правок. */
 
@@ -60,6 +61,7 @@ async function round(): Promise<void> {
     if (e) throw new Error(e.message)
     if (seeded.length > 0) await dropUntouchedTrial()
   }
+  await pullSkipped(db, c)
   await exchange(db, c, me.id)
   if (first) {
     if (!(await loadSettings()).seeded) await seedTrialDeck()
@@ -68,6 +70,7 @@ async function round(): Promise<void> {
   // Имя могли сменить на другом телефоне
   const fresh = await loadAccount(me.id, me.email)
   if (readAccount()?.id === me.id) writeAccount(fresh)
+  await keepPhone(c).catch(console.info)
 }
 
 export function syncNow(): Promise<void> {

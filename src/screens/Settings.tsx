@@ -10,6 +10,7 @@ import { saveSetting, type Settings } from '../db/settings.ts'
 import { allWords, setNewPerDay } from '../db/store.ts'
 import { plural, wordsCount } from '../rules/names.ts'
 import { AccountBlock } from './Account.tsx'
+import { RemindersBlock } from './Reminders.tsx'
 
 const STANDARD = [5, 10, 15, 20]
 
@@ -99,6 +100,7 @@ export function SettingsScreen({ settings: s }: { settings: Settings }) {
           />
         </div>
       </section>
+      <RemindersBlock settings={s} />
       <section className="block">
         <h2>Вид</h2>
         <div className="sheet fields">

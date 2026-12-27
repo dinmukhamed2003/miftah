@@ -235,6 +235,14 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, current
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; border: 0; padding: 0; margin: 0; }
 .seg button { min-height: 46px; padding: 6px 4px; border: 1.5px solid var(--field-line); border-radius: 12px; background: var(--field); font-weight: 600; font-size: 0.9375rem; line-height: 1.15; }
 .seg button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.seg.days { gap: 4px; }
+.seg.days button { padding-inline: 0; }
+.times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.times .input { min-width: 0; padding-inline: 4px; text-align: center; }
+/* Часики съедают место, а поле и так открывается нажатием */
+.times .input::-webkit-calendar-picker-indicator { display: none; }
+.times .input::-webkit-date-and-time-value { text-align: center; }
+.ready-line { font-weight: 600; color: var(--accent); text-align: center; }
 
 .more { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; border: 0; border-top: 1px solid var(--line); background: none; font-weight: 600; padding: 12px 0 0; }
 .more .icon { transition: transform 180ms var(--ease-out); }

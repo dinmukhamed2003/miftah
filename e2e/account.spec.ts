@@ -1,5 +1,5 @@
 import type { Browser } from '@playwright/test'
-import { begin, enter, finish, fits, nav, read, signIn } from './pupil.ts'
+import { begin, enter, finish, fits, nav, read, signIn, welcome } from './pupil.ts'
 import { connect, expect, newPerson, PASSWORD, test, type Page } from './server.ts'
 import type { FakeServer } from '../tests/server/fake.ts'
 
@@ -99,7 +99,7 @@ test('слова до аккаунта переносятся, у второго
   await page.getByRole('dialog').getByRole('button', { name: 'Выйти' }).click()
   await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
   await signIn(page, await newPerson(server, 'Борис'))
-  await page.getByRole('button', { name: 'Начать' }).click()
+  await welcome(page)
   await page.goto('#/poisk')
   await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('моя правка')
   await expect(page.getByRole('link', { name: /моя правка/ })).toHaveCount(0)
@@ -144,8 +144,8 @@ test('владелец приглашает, человек регистриру
   await page.goto('')
   await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
   await signIn(page, 'hozyain@example.com')
-  await expect(page.getByRole('button', { name: 'Начать' }).or(page.getByRole('link', { name: 'УЧИТЬ' }))).toBeVisible()
-  if (await page.getByRole('button', { name: 'Начать' }).isVisible()) await page.getByRole('button', { name: 'Начать' }).click()
+  await expect(page.getByRole('button', { name: 'Дальше' }).or(page.getByRole('link', { name: 'УЧИТЬ' }))).toBeVisible()
+  if (await page.getByRole('button', { name: 'Дальше' }).isVisible()) await welcome(page)
   await page.goto('#/semya')
   const code = await page.locator('.code').innerText()
   expect(code).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/)
@@ -164,7 +164,7 @@ test('владелец приглашает, человек регистриру
   await expect(her.getByRole('alert')).toHaveText('Код приглашения не подходит. Проверьте его или спросите новый.')
   await her.getByLabel('Код приглашения').fill(code.toLowerCase())
   await her.getByRole('button', { name: 'Создать аккаунт' }).click()
-  await her.getByRole('button', { name: 'Начать' }).click()
+  await welcome(her)
   await saved(her)
   await her.goto('#/nastroyki')
   await expect(her.getByText(name)).toBeVisible()
@@ -219,7 +219,7 @@ test('поделиться колодой: ссылка, код, своя коп
   await guest.goto('')
   await guest.getByRole('button', { name: 'Продолжить в браузере' }).click()
   await signIn(guest, await newPerson(server, 'Брат'))
-  await guest.getByRole('button', { name: 'Начать' }).click()
+  await welcome(guest)
   await nav(guest, 'Колоды').click()
   await guest.getByRole('link', { name: 'Забрать колоду' }).click()
   await guest.getByLabel('Код или ссылка').fill('привет')
@@ -257,6 +257,8 @@ test('смена пароля и удаление аккаунта с двойн
   await page.getByLabel('Нынешний пароль', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Сохранить пароль' }).click()
   await expect(page.getByText('Пароль сменён')).toBeVisible()
+  // Приложение само возвращается назад, ждём, чтобы не столкнуться
+  await expect(page).not.toHaveURL(/parol/)
   await page.goto('#/nastroyki')
   const count = async () => (await server.admin.from('profiles').select('id')).data!.length
   const before = await count()

@@ -23,6 +23,18 @@ alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1 : array_length(string_to_array(name, '/'), 1) - 1] $$;
 grant usage on schema storage to anon, authenticated, service_role;
 grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
+create schema extensions;
+create function extensions.gen_random_bytes(n int) returns bytea language sql as $$ select substr(sha256(random()::text::bytea), 1, n) $$;
+create schema vault;
+create table vault.decrypted_secrets (name text unique, decrypted_secret text);
+create function vault.create_secret(s text, n text, d text) returns void language sql as $$ insert into vault.decrypted_secrets values (n, s) $$;
+create schema cron;
+create table cron.job (jobname text, schedule text, command text);
+create function cron.schedule(n text, s text, c text) returns void language sql as $$ insert into cron.job values (n, s, c) $$;
+create schema net;
+create table net.sent (url text, headers jsonb, body jsonb);
+create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint
+  language sql as $$ insert into net.sent values (url, headers, body); select 1::bigint $$;
 `
 
 export type Role = 'anon' | 'authenticated' | 'service_role'
@@ -33,7 +45,10 @@ export async function startPg() {
   const pg = await PGlite.create()
   await pg.exec(SUPABASE)
   const dir = join(import.meta.dirname, '../../supabase/migrations')
-  for (const f of readdirSync(dir).sort()) await pg.exec(readFileSync(join(dir, f), 'utf8'))
+  for (const f of readdirSync(dir).sort()) {
+    // Расширений Supabase здесь нет, вместо них заготовки выше
+    await pg.exec(readFileSync(join(dir, f), 'utf8').replace(/^create extension .*$/gm, ''))
+  }
 
   /** Запрос от чужого имени, как это делает Supabase: роль и человек из пропуска. */
   const as = async <T = Record<string, unknown>>(role: Role, uid: string | null, sql: string, params: unknown[] = []): Promise<T[]> =>

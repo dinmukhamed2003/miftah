@@ -1,4 +1,5 @@
 import { cleanCode, randomText } from '../_shared/code.ts'
+import type { Send } from '../_shared/push.ts'
 import { checkPassword, limit, must, Refusal, type Admin } from '../_shared/rules.ts'
 
 export interface Caller {
@@ -7,6 +8,7 @@ export interface Caller {
   uid: string
   /** Подходит ли пароль к почте. */
   knows: (email: string, password: string) => Promise<boolean>
+  send: Send
 }
 
 const BUCKET = 'pictures'
@@ -94,7 +96,22 @@ async function reset(c: Caller, body: Record<string, unknown>) {
   return { password: temporary }
 }
 
-const ACTIONS = { password, remove, take, family, newInvite, reset }
+/** «Прислать пробное»: только на телефон самого человека. */
+async function test(c: Caller, body: Record<string, unknown>) {
+  await limit(c.admin, `test:${c.uid}`, 20, 1000)
+  const mine = typeof body.endpoint === 'string' && must(await c.admin.from('phones').select('id, endpoint, p256dh, auth').eq('endpoint', body.endpoint).eq('user_id', c.uid).limit(1))[0]
+  const again = 'Этот телефон не получает напоминания. Выключите их и включите снова.'
+  if (!mine) throw new Refusal(404, again)
+  const result = await c.send(mine, { body: 'Пробное напоминание дошло. Остальные придут в выбранное время.', path: 'urok' })
+  if (result === 'gone') {
+    await c.admin.from('phones').delete().eq('id', mine.id)
+    throw new Refusal(404, again)
+  }
+  if (result === 'fail') throw new Refusal(502, 'Служба уведомлений сейчас не отвечает. Попробуйте позже.')
+  return { ok: true }
+}
+
+const ACTIONS = { password, remove, take, family, newInvite, reset, test }
 
 export async function account(c: Caller, body: Record<string, unknown>): Promise<unknown> {
   const action = typeof body.do === 'string' && Object.hasOwn(ACTIONS, body.do) ? ACTIONS[body.do as keyof typeof ACTIONS] : null

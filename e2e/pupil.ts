@@ -115,20 +115,40 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 }
 
-/** Первый запуск нового человека: установку пропускаем, входим, оставляем 10 слов в день. */
+/** Вопросы первого запуска: сколько слов в день и когда напоминать. */
+export async function welcome(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Дальше' }).click()
+  await page.getByRole('button', { name: 'Начать' }).click()
+}
+
+/** Дальше без связи: BEZ_SVYAZI=1 прогоняет обычные проверки так, будто интернета нет. В тестовом Safari на Windows только молчит сервер. */
+async function disconnect(page: Page): Promise<void> {
+  await expect(page.getByText('Сохранено')).toBeVisible({ timeout: 15_000 })
+  serverOf(page.context()).down = true
+  if (page.context().browser()!.browserType().name() === 'webkit') return
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await page.waitForFunction(() => navigator.serviceWorker.controller)
+  await page.context().setOffline(true)
+}
+
+/** Первый запуск нового человека: установку пропускаем, входим, оставляем 10 слов в день и обычное время напоминаний. */
 export async function enter(page: Page): Promise<string> {
+  serverOf(page.context()).down = false
   const email = await newPerson(serverOf(page.context()))
   await page.goto('')
   await page.getByRole('button', { name: 'Продолжить в браузере' }).click()
   await signIn(page, email)
-  await page.getByRole('button', { name: 'Начать' }).click()
+  await welcome(page)
+  if (process.env.BEZ_SVYAZI) await disconnect(page)
   return email
 }
 
 export async function begin(page: Page): Promise<string[]> {
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))
+  // Без связи браузер сам пишет о каждом неудавшемся запросе
+  page.on('console', (m) => m.type() === 'error' && !(process.env.BEZ_SVYAZI && /ERR_INTERNET_DISCONNECTED|access control checks|Failed to load resource/.test(m.text())) && problems.push(m.text()))
   await enter(page)
   await expect(page.getByRole('link', { name: 'УЧИТЬ' })).toBeVisible()
   return problems

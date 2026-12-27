@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { randomUUID } from 'node:crypto'
 import { account } from '../../supabase/functions/account/handler.ts'
+import type { Address, Send } from '../../supabase/functions/_shared/push.ts'
 import { answer } from '../../supabase/functions/_shared/rules.ts'
 import { join } from '../../supabase/functions/join/handler.ts'
 import { SERVER_KEY, SERVER_URL } from '../../src/server/config.ts'
@@ -38,6 +39,14 @@ export class FakeServer {
   /** Сервер «уснул» или пропал интернет. */
   down = false
   log: string[] = []
+  /** Отправленные уведомления. */
+  pushes: { to: Address; body: string; path: string }[] = []
+  /** Как отвечает служба уведомлений. */
+  pushReply: 'ok' | 'gone' | 'fail' = 'ok'
+  readonly send: Send = async (to, what) => {
+    if (this.pushReply === 'ok') this.pushes.push({ to, ...what })
+    return this.pushReply
+  }
   readonly admin: SupabaseClient
   private constructor(readonly db: Pg) {
     this.admin = this.client(SECRET)
@@ -246,7 +255,7 @@ export class FakeServer {
     else if (!uid) return json(401, { code: 'UNAUTHORIZED_NO_AUTH_HEADER', message: 'Missing authorization header' })
     else {
       const knows = async (email: string, password: string) => this.passwords.get(email)?.password === password
-      r = await answer(() => account({ admin: this.admin, uid, knows }, body))
+      r = await answer(() => account({ admin: this.admin, uid, knows, send: this.send }, body))
     }
     return json(r.status, await r.json())
   }

@@ -8,7 +8,8 @@ import { Link } from './components/ui.tsx'
 import { firstBaseTaken, readAccount } from './db/base.ts'
 import { closeDays } from './db/runs.ts'
 import { useKeyboard, useLook, useSettings, useToday } from './hooks.ts'
-import { useRoute, type Route } from './router.ts'
+import { go, snapshot, useRoute, type Route } from './router.ts'
+import { RETURN_PATH } from './rules/reminders.ts'
 import type { Settings } from './db/settings.ts'
 import { LoadingScreen, PasswordScreen, SignInScreen } from './screens/Account.tsx'
 import { AddScreen } from './screens/Add.tsx'
@@ -23,6 +24,7 @@ import { PlacesScreen } from './screens/Places.tsx'
 import { PracticeScreen } from './screens/Practice.tsx'
 import { ProgressScreen } from './screens/Progress.tsx'
 import { RunScreen } from './screens/Run.tsx'
+import { ReturnScreen } from './screens/Reminders.tsx'
 import { SearchScreen } from './screens/Search.tsx'
 import { OwnScreen, SentencesScreen } from './screens/Sentences.tsx'
 import { SettingsScreen } from './screens/Settings.tsx'
@@ -77,11 +79,19 @@ function pick(route: Route, s: Settings, day: string) {
     case 'podelitsya': return <ShareScreen key={id} id={id} />
     case 'zabrat': return <TakeScreen />
     case 'kod': return <CodePage raw={id} />
+    case RETURN_PATH: return <ReturnScreen settings={s} />
     default: return <HomeScreen key={day} settings={s} />
   }
 }
 
 const LATER = 'miftah.pozzhe'
+
+/** Нажали на уведомление, а приложение уже открыто. Начатое дело не прерываем. */
+function openFromReminder(e: MessageEvent): void {
+  const to = (e.data as { miftah?: unknown } | null)?.miftah
+  if (typeof to === 'string' && !isBusy(snapshot().split(/[/?]/)[0] ?? '')) go(to)
+}
+
 
 export function App() {
   const [account] = useState(readAccount)
@@ -94,6 +104,10 @@ export function App() {
   const day = useToday()
   useEffect(() => void closeDays(day).catch(console.error), [day])
   useEffect(startSync, [])
+  useEffect(() => {
+    navigator.serviceWorker?.addEventListener('message', openFromReminder)
+    return () => navigator.serviceWorker?.removeEventListener('message', openFromReminder)
+  }, [])
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,

@@ -78,7 +78,7 @@ describe('Второй человек не достаёт до данных пе
 })
 
 describe('Незарегистрированный не может ничего', () => {
-  const tables = ['records', 'profiles', 'shares', 'invite', 'attempts']
+  const tables = ['records', 'profiles', 'shares', 'invite', 'phones', 'attempts']
   it.each(tables)('%s', async (t) => {
     await fails('anon', null, `select * from public.${t}`)
     await fails('anon', null, `delete from public.${t}`)

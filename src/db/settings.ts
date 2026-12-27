@@ -1,3 +1,5 @@
+import type { Extra } from '../rules/plan.ts'
+import { USUAL_TIMES, type ReminderTimes } from '../rules/reminders.ts'
 import { db } from './schema.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
@@ -19,9 +21,11 @@ export interface Settings {
   current: Target | null
   lastDeckId: string | null
   /** «Ещё 5 слов»: сколько новых добавлено сверх нормы в этот день. */
-  extra: { day: string; count: number } | null
+  extra: Extra
   /** Личный рекорд спринта в каждом направлении. */
   records: Record<Direction, number>
+  /** Время и дни напоминаний. Включены ли они, каждый телефон решает сам, см. server/reminders.ts. */
+  reminders: ReminderTimes
   welcomed: boolean
   seeded: boolean
   firstUseAt: number
@@ -39,6 +43,7 @@ export const DEFAULTS: Settings = {
   lastDeckId: null,
   extra: null,
   records: { 'ar-ru': 0, 'ru-ar': 0 },
+  reminders: USUAL_TIMES,
   welcomed: false,
   seeded: false,
   firstUseAt: 0,

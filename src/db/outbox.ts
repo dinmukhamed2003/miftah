@@ -5,7 +5,7 @@ import type { MiftahDb, OutboxRow } from './schema.ts'
 const TRACKED = new Set<string>(KINDS)
 
 /** Настройки самого человека. Тема, размер букв и напоминание о копии у каждого телефона свои. */
-export const SHARED_SETTINGS = new Set(['newPerDay', 'folderOrder', 'direction', 'records', 'current', 'extra', 'welcomed', 'seeded', 'firstUseAt'])
+export const SHARED_SETTINGS = new Set(['newPerDay', 'folderOrder', 'direction', 'records', 'current', 'extra', 'reminders', 'welcomed', 'seeded', 'firstUseAt'])
 
 let count = 0
 export const newMark = () => `${Date.now()}.${count++}`
